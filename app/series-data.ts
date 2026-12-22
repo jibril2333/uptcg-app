@@ -1,11 +1,25 @@
 export type SeriesItem = {
   code: string;
-  ext: "jpg" | "png";
+  /** Format of the bundled cover, if there is one. */
+  ext?: "jpg" | "png";
   image?: string;
   name: string;
 };
 
+/** Main visual of a work on the official site, for works without a bundled cover. */
+export function officialCover(code: string) {
+  return `/api/series-cover?code=${encodeURIComponent(code)}`;
+}
+
+/** Newest first. Works that are not listed appear under their official name. */
 export const series: SeriesItem[] = [
+  { code: "JBA", name: "JOJO的奇妙冒險" },
+  { code: "ICG", name: "草莓100%" },
+  { code: "UPD", name: "賽馬娘 Pretty Derby" },
+  { code: "DGM", name: "驅魔少年" },
+  { code: "STG", name: "命運石之門" },
+  { code: "TTG", name: "天元突破 紅蓮螺巖" },
+  { code: "IMC", name: "偶像大師 灰姑娘女孩" },
   { code: "MST", name: "無職轉生", ext: "jpg" },
   { code: "GIM", name: "學園偶像大師", ext: "jpg" },
   { code: "CSM", name: "鏈鋸人", ext: "jpg" },
@@ -60,9 +74,13 @@ export const series: SeriesItem[] = [
   { code: "CGH", name: "Code Geass (魯路修)", ext: "png" },
   { code: "HTR", name: "獵人", ext: "png" },
   { code: "JJK", name: "咒術迴戰", ext: "png" },
-  { code: "IMC", name: "偶像大師 灰姑娘女孩", ext: "png", image: "/assets/union-arena.png" },
-  { code: "UNI", name: "UNION ARENA 通用卡", ext: "png", image: "/assets/union-arena.png" },
+  { code: "MOE", name: "伊織萌" },
+  { code: "UNI", name: "UNION ARENA 通用卡", image: "/assets/union-arena.png" },
 ];
+
+export function seriesCover({ code, ext, image }: SeriesItem) {
+  return image ?? (ext ? `/assets/series/${code}.${ext}` : officialCover(code));
+}
 
 /** Bundled covers have a small version; covers from the official site do not. */
 export function smallCover(image: string) {

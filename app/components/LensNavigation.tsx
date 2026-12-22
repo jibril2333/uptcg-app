@@ -140,6 +140,9 @@ export function LensNavigation({ activeKey, children, className, label, minimize
     observer.observe(nav);
     if (marker.style.width) travel(current());
     place(current());
+    // The page changed while the lens was still up: it has to come down here,
+    // because the timer of the previous page is gone.
+    if (marker.dataset.lifted) rest();
     nav.addEventListener("pointerdown", press);
     window.addEventListener("pointermove", drag, { passive: true });
     window.addEventListener("pointerup", release);

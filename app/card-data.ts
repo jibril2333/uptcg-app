@@ -1,6 +1,5 @@
-import { officialImage } from "./card-image";
 import type { UaWork } from "./cards/CardCatalog";
-import { series } from "./series-data";
+import { officialCover, series, seriesCover } from "./series-data";
 
 export type UaCatalog = {
   series?: UaWork["datasets"];
@@ -35,9 +34,7 @@ export function buildWorks(catalog: UaCatalog = globalThis.__UPTCG_CARD_CATALOG_
       return {
         code,
         datasets,
-        image: item
-          ? item.image ?? `/assets/series/${item.code}.${item.ext}`
-          : officialImage(datasets.find((dataset) => dataset.coverImage)?.coverImage ?? "/assets/union-arena.png"),
+        image: item ? seriesCover(item) : officialCover(code),
         name: item?.name ?? originalName,
         originalName,
       };

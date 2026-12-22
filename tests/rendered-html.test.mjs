@@ -105,7 +105,7 @@ test("server-renders the UPTCG homepage without the banner carousel", async () =
   assert.match(html, /<title>UPTCG｜Union Arena 中文組牌工具<\/title>/i);
   assert.match(html, /我的置頂/);
   assert.match(html, /所有系列/);
-  assert.match(html, /57<!-- --> 個/);
+  assert.match(html, /64<!-- --> 個/);
   assert.match(html, /置顶 無職轉生/);
   assert.match(html, /href="\/cards\?series=MST"/);
   assert.match(html, /href="\/cards\?series=EVA"/);
@@ -163,7 +163,8 @@ test("server-renders the locally cached official card catalog", async () => {
   assert.match(html, /3 个产品 · 173 张/);
   assert.match(html, /2 个产品 · 122 张/);
   assert.match(html, /\/assets\/series\/small\/EVA\.webp/);
-  assert.match(html, /src="\/api\/card-image\?url=https%3A%2F%2Fwww\.unionarena-tcg\.com%2Fjp%2Fimages%2Fcardlist%2Fcard%2FUA60BT_NEW-1-001\.png"/);
+  assert.match(html, /src="\/api\/series-cover\?code=NEW"/, "a new work shows its cover, not a card");
+  assert.doesNotMatch(html, /src="[^"]*UA60BT_NEW-1-001/);
   assert.match(html, /新規作品タイトル/);
   assert.match(html, /UNION ARENA 官方卡表/);
 });
@@ -215,6 +216,36 @@ test("card image proxy rejects non-official URLs", async () => {
   const response = await render(`/api/card-image?url=${source}`);
   assert.equal(response.status, 400);
   assert.deepEqual(await response.json(), { error: "invalid_image_url" });
+});
+
+test("covers of new works come from the official product pages", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const requested = [];
+  let published = "";
+  globalThis.fetch = async (input) => {
+    requested.push(String(input).replace("https://www.unionarena-tcg.com", ""));
+    return String(input).endsWith(published) && published
+      ? new Response(new Uint8Array([255, 216]), { headers: { "content-type": "image/jpeg" } })
+      : new Response("missing", { status: 404, headers: { "content-type": "text/html" } });
+  };
+
+  published = "/jp/images/products/boosters/new-1/img_mv.jpg";
+  const cover = await render("/api/series-cover?code=NEW");
+  assert.equal(cover.status, 200);
+  assert.equal(cover.headers.get("content-type"), "image/jpeg");
+  assert.deepEqual(requested, ["/tc/images/products/boosters/new-1/img_mv.jpg", published]);
+
+  published = "";
+  const missing = await render("/api/series-cover?code=NEW");
+  assert.equal(missing.status, 302);
+  assert.equal(missing.headers.get("location"), "/assets/union-arena.png");
+
+  requested.length = 0;
+  for (const code of ["", "../x", "a/b"]) {
+    assert.equal((await render(`/api/series-cover?code=${encodeURIComponent(code)}`)).status, 400);
+  }
+  assert.deepEqual(requested, [], "invalid codes never reach the official site");
 });
 
 test("server-renders the local deck library", async () => {

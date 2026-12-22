@@ -43,7 +43,7 @@
   transition: transform .55s var(--spring), width .4s var(--spring), box-shadow .25s;
 }
 .lens[data-liquid-glass] { box-shadow: none; }
-.lens .liquid-material__backdrop { background: rgb(255 255 255 / .58); -webkit-backdrop-filter: none; backdrop-filter: none; transition: background .25s; }
+.lens .liquid-material__backdrop { background: rgb(255 255 255 / .74); -webkit-backdrop-filter: none; backdrop-filter: none; transition: background .25s; }
 .lens .liquid-material__rim { opacity: 0; transition: opacity .25s; }
 /* Pressed: the lens leaves the bar, passes above the labels and bends them. */
 .lens[data-lifted] { z-index: 2; --lens-scale: 1.12; box-shadow: 0 2px 5px rgb(16 34 66 / .14), 0 12px 26px rgb(16 34 66 / .22); }

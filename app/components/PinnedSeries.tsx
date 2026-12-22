@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { smallCover, type SeriesItem } from "../series-data";
+import { seriesCover, smallCover, type SeriesItem } from "../series-data";
 import { rememberCover } from "./cover-morph";
 import { Icon } from "./Icon";
 import { loadPinnedCodes, storePinnedCodes } from "./pinned-series-storage";
@@ -14,7 +14,7 @@ function SeriesTile({ item, isPinned, onToggle }: { item: SeriesItem; isPinned: 
   return (
     <article className="series-choice">
       <Link href={`/cards?series=${item.code}`} prefetch={false} aria-label={`查看 ${item.name} 卡表`} onClick={() => rememberCover(art.current, item.code)}>
-        <span ref={art} className="series-choice__art"><img src={item.image ?? smallCover(`/assets/series/${item.code}.${item.ext}`)} alt="" loading="lazy" decoding="async" /></span>
+        <span ref={art} className="series-choice__art"><img src={smallCover(seriesCover(item))} alt="" loading="lazy" decoding="async" /></span>
         <strong>{item.name}</strong>
       </Link>
       <button className={`pin-button${isPinned ? " is-pinned" : ""}`} type="button" aria-pressed={isPinned} aria-label={isPinned ? `取消置顶 ${item.name}` : `置顶 ${item.name}`} onClick={onToggle}><Icon name="star" /></button>
