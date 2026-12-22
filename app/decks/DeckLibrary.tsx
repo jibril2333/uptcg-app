@@ -7,11 +7,13 @@ import { cardColor } from "../cards/card-search";
 import { energyPalette, EnergyToken } from "../components/energy";
 import { Icon } from "../components/Icon";
 import { formatYen } from "../prices/shop-offers";
-import { usePrices } from "../prices/use-prices";
+import { useRestrictions } from "../rules/use-restrictions";
 import { ActionPoints } from "./ActionPoints";
+import { DECK_SIZE, exceededLimits } from "./deck-rules";
 import { deckCardCount, loadDecks, storeDecks, type SavedDeck } from "./deck-storage";
+import { useShortage, type CardSources } from "./use-shortage";
 
-export function DeckLibrary() {
+export function DeckLibrary({ sources }: { sources: CardSources }) {
   const [decks, setDecks] = useState<SavedDeck[]>([]);
   const [query, setQuery] = useState("");
   const [isReady, setIsReady] = useState(false);
@@ -31,7 +33,8 @@ export function DeckLibrary() {
     return decks.filter((deck) => [deck.name, deck.seriesName, deck.seriesCode].join(" ").toLocaleLowerCase().includes(needle));
   }, [decks, query]);
 
-  const prices = usePrices(decks.map((deck) => deck.seriesCode));
+  const { compare, cost, prices } = useShortage(decks, sources);
+  const limits = useRestrictions();
 
   const removeDeck = async (id: string) => {
     if (!window.confirm("确定删除这个牌组吗？")) return;
@@ -67,6 +70,7 @@ export function DeckLibrary() {
           <div className="deck-grid">
             {filteredDecks.map((deck) => {
               const color = deck.color || (deck.cards[0] ? cardColor(deck.cards[0].card) : "");
+              const needed = compare([deck]);
               return <article className="deck-card" key={deck.id} style={energyPalette(color)}>
                 <Link className="deck-card__cover" href={`/decks/new?id=${encodeURIComponent(deck.id)}&series=${deck.seriesCode}`} prefetch={false} aria-label={`编辑${deck.name}`}>
                   {deck.cards.slice(0, 4).map((item, index) => (
@@ -75,8 +79,12 @@ export function DeckLibrary() {
                 </Link>
                 <div className="deck-card__body">
                   {color && <EnergyToken code={color} />}
-                  <div><h2>{deck.name}</h2><p>{deck.seriesName} · <span>{deckCardCount(deck)} / 50 张 · {formatYen(prices.total(deck.cards))}</span></p></div>
+                  <div><h2><span>{deck.name}</span>{exceededLimits(deck.cards, limits).length > 0 && <b className="deck-card__alert">超出上限</b>}</h2><p>{deck.seriesName} · <span>{deckCardCount(deck)} / {DECK_SIZE} 张 · {formatYen(prices.total(deck.cards))}</span></p></div>
                   <button className="text-button text-button--danger" type="button" onClick={() => removeDeck(deck.id)}>删除</button>
+                </div>
+                <div className="deck-card__links">
+                  <Link href={`/decks/missing?id=${encodeURIComponent(deck.id)}`} prefetch={false}><span>缺 <strong>{needed ? needed.reduce((total, item) => total + item.missing, 0) : "-"}</strong> 张 · <strong>{formatYen(cost(needed))}</strong></span><Icon name="forward" /></Link>
+                  <Link href={`/decks/play?id=${encodeURIComponent(deck.id)}`} prefetch={false}>试玩<Icon name="forward" /></Link>
                 </div>
               </article>;
             })}

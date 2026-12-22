@@ -1,8 +1,10 @@
 import type { UaCard, UaDataset } from "./CardCatalog";
 
+export type CardFile = Pick<UaDataset, "dataUrl" | "syncedAt">;
+
 const requests = new Map<string, Promise<UaCard[]>>();
 
-function loadDataset(dataset: UaDataset) {
+function loadDataset(dataset: CardFile) {
   const key = `${dataset.dataUrl}|${dataset.syncedAt}`;
   let request = requests.get(key);
   if (!request) {
@@ -20,7 +22,7 @@ function loadDataset(dataset: UaDataset) {
 }
 
 /** Cards of one or more products without duplicates, shared by all pages until a reload. */
-export async function loadCards(datasets: UaDataset[]) {
+export async function loadCards(datasets: CardFile[]) {
   const cards = new Map<string, UaCard>();
   for (const card of (await Promise.all(datasets.map(loadDataset))).flat()) cards.set(card.image, card);
   return [...cards.values()];

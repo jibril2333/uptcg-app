@@ -165,7 +165,13 @@ test("server-renders the locally cached official card catalog", async () => {
   assert.match(html, /UNION ARENA 官方卡表/);
 });
 
-test("server-renders the official rules and current restriction table", async () => {
+test("server-renders the official rules and current restriction table", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  // Without the official site the list that ships with the app is shown.
+  globalThis.fetch = async () => { throw new TypeError("fetch failed"); };
+  const { cards } = await (await render("/api/restrictions")).json();
+  assert.equal(cards.find((card) => card.number === "EVA-1-105")?.limit, 2);
   const response = await render("/rules");
   assert.equal(response.status, 200);
 
@@ -181,6 +187,7 @@ test("server-renders the official rules and current restriction table", async ()
   assert.match(html, /限制 (?:<!-- -->)?2(?:<!-- -->)? 张/);
   assert.match(html, /SAO-2-029/);
   assert.match(html, /2026\.04\.01/);
+  assert.match(html, /2026\.10\.01/);
   assert.match(html, /禁限卡公告/);
   assert.match(html, /src="\/api\/card-image\?url=https%3A%2F%2Fwww\.unionarena-tcg\.com%2Fjp%2Fimages%2Fcardlist%2Fcard%2FUA44BT_EVA-1-051\.png&amp;size=small"/);
   assert.doesNotMatch(html, /src="\/cards\/ua44bt\/UA44BT_EVA-1-051\.png"/);

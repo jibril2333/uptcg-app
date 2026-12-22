@@ -27,7 +27,7 @@ export type UpcomingProduct = ReleaseProduct & { daysLeft: number | null };
 
 const entities: Record<string, string> = { amp: "&", apos: "'", gt: ">", lt: "<", nbsp: " ", quot: '"' };
 
-function text(html = "") {
+export function text(html = "") {
   return html
     .replace(/<[^>]+>/g, " ")
     .replace(/&(?:#x([\da-f]+)|#(\d+)|([a-z]+));/gi, (entity, hex, decimal, name) => {

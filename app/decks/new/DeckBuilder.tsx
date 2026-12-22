@@ -11,18 +11,21 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useSta
 import type { UaCard, UaWork } from "../../cards/CardCatalog";
 import { cardImageUrl, cardThumbnailUrl } from "../../card-image";
 import { CardGrid, CardImage, CardNumber, CardPrice } from "../../cards/CardGrid";
-import { cardColor, isActionPoint, searchText, unique } from "../../cards/card-search";
+import { cardColor, cardCost, isActionPoint, searchText, unique } from "../../cards/card-search";
 import { loadCards } from "../../cards/card-source";
 import { PriceSource } from "../../prices/PriceSource";
 import { formatYen } from "../../prices/shop-offers";
 import { usePrices } from "../../prices/use-prices";
+import { useRestrictions } from "../../rules/use-restrictions";
+import { cardNumber, DECK_SIZE, exceededLimits, limitReached, triggerLimits } from "../deck-rules";
 import { loadDecks, storeDecks, type SavedDeck, type SavedDeckCard } from "../deck-storage";
 
-const BuilderCard = memo(function BuilderCard({ card, onAdd, price, quantity }: { card: UaCard; onAdd: (card: UaCard) => void; price: number | null; quantity: number }) {
+const BuilderCard = memo(function BuilderCard({ card, limit, onAdd, price, quantity }: { card: UaCard; limit?: number; onAdd: (card: UaCard) => void; price: number | null; quantity: number }) {
   return (
     <button className="card" type="button" onClick={() => onAdd(card)} aria-label={`加入 ${card.name}`}>
       <span className="card__image">
         <CardImage card={card} />
+        {limit !== undefined && <span className="card__limit">限 {limit}</span>}
         {quantity > 0 && <span className="card__count">×{quantity}</span>}
         <span className="card__add"><Icon name="plus" /></span>
       </span>
@@ -32,10 +35,6 @@ const BuilderCard = memo(function BuilderCard({ card, onAdd, price, quantity }: 
     </button>
   );
 });
-
-function cardCost(card: UaCard) {
-  return Number.parseInt(card.needEnergy?.match(/\d+/)?.[0] || "0", 10);
-}
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -67,6 +66,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
 
   const activeWork = works.find((work) => work.code === activeWorkCode);
   useWorkTheme(activeWork?.code, selectedColor);
+  const limits = useRestrictions();
   const prices = usePrices(hasStarted && activeWork ? [activeWork.code] : []);
   const allDatasets = useMemo(() => activeWork?.datasets ?? [], [activeWork]);
   const datasets = selectedColor
@@ -160,6 +160,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     return values;
   }, [deckItems]);
   const maxCurve = Math.max(...energyCurve, 1);
+  const exceeded = useMemo(() => exceededLimits(deckItems, limits), [deckItems, limits]);
   const triggerCount = deckItems.filter((item) => item.card.trigger && item.card.trigger !== "-").reduce((total, item) => total + item.count, 0);
 
   const resetFilters = () => {
@@ -219,9 +220,8 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   const addCard = (card: UaCard) => {
     const color = cardColor(card);
     if (color && color !== selectedColor) return setNotice(`当前牌组只能加入${energyLabel(selectedColor)}卡牌。`);
-    const sameNumberCount = deckItems.filter((item) => item.card.cardNo === card.cardNo).reduce((total, item) => total + item.count, 0);
-    if (totalCount >= 50) return setNotice("牌组已经达到 50 张上限。");
-    if (sameNumberCount >= 4) return setNotice("同一卡号最多加入 4 张。 ");
+    const reached = limitReached(deckItems, card, limits);
+    if (reached) return setNotice(`${reached.label} 最多 ${reached.limit} 张。`);
     setDeckEntries((current) => ({
       ...current,
       [card.image]: { card, count: (current[card.image]?.count || 0) + 1 },
@@ -290,7 +290,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       context.font = "800 46px sans-serif";
       context.fillText(deckName.trim() || "我的牌組", 52, 105);
       context.font = "22px sans-serif";
-      context.fillText(`${activeWork.name} · ${energyLabel(selectedColor)} · ${totalCount}/50 张`, 52, 142);
+      context.fillText(`${activeWork.name} · ${energyLabel(selectedColor)} · ${totalCount}/${DECK_SIZE} 张`, 52, 142);
       const cardWidth = 145;
       const cardHeight = 203;
       const gap = 14;
@@ -377,7 +377,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
               <p className="result-line">{activeDataset?.setCode} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
               {filteredCards.length ? (
                 <CardGrid cards={filteredCards} listKey={[activeDataset?.productKey, selectedColor, needle, category, rarity, parallelOnly].join("|")}>
-                  {(card) => <BuilderCard card={card} key={card.image} onAdd={addFromGrid} price={prices.find(card)?.sell ?? null} quantity={deckEntries[card.image]?.count || 0} />}
+                  {(card) => <BuilderCard card={card} key={card.image} limit={limits.get(cardNumber(card))} onAdd={addFromGrid} price={prices.find(card)?.sell ?? null} quantity={deckEntries[card.image]?.count || 0} />}
                 </CardGrid>
               ) : (
                 <div className="placeholder"><h2>暂无符合条件的卡牌</h2></div>
@@ -389,13 +389,20 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
 
       <aside className="deck-editor" aria-label="牌组编辑器" data-open={isEditorOpen || undefined}>
         <button className="deck-editor__handle" type="button" aria-expanded={isEditorOpen} aria-controls="deck-editor-body" onClick={() => setIsEditorOpen((value) => !value)}>
-          <EnergyToken code={selectedColor} /><span>{deckName}</span><strong>{totalCount} / 50 张</strong><Icon name="up" />
+          <EnergyToken code={selectedColor} /><span>{deckName}</span><strong>{totalCount} / {DECK_SIZE} 张</strong><Icon name="up" />
         </button>
         <div className="deck-editor__scroll" id="deck-editor-body">
           <input className="deck-name" aria-label="牌组名称" value={deckName} maxLength={40} onChange={(event) => setDeckName(event.target.value)} />
-          <div className="deck-count"><strong>{totalCount}</strong><span>/ 50 张</span></div>
-          <div className="deck-progress"><i style={{ width: `${Math.min(totalCount / 50, 1) * 100}%` }} /></div>
+          <div className="deck-count"><strong>{totalCount}</strong><span>/ {DECK_SIZE} 张</span></div>
+          <div className="deck-progress"><i style={{ width: `${Math.min(totalCount / DECK_SIZE, 1) * 100}%` }} /></div>
           <div className="deck-facts"><span>触发 <strong>{triggerCount}</strong></span><span>种类 <strong>{deckItems.length}</strong></span><span>售价合计 <strong>{formatYen(prices.total(deckItems))}</strong></span></div>
+          <div className="deck-facts">{triggerLimits(deckItems).map(({ count, label, limit }) => <span key={label}>{label} <strong>{count} / {limit}</strong></span>)}</div>
+          {exceeded.length > 0 && (
+            <section className="deck-exceeded" aria-label="超出上限">
+              <h3>超出上限</h3>
+              {exceeded.map(({ count, label, limit }) => <p key={label}><span>{label}</span><strong>{count} / {limit} 张</strong></p>)}
+            </section>
+          )}
           <div className="energy-curve" role="img" aria-label="能量曲线">
             {energyCurve.map((value, index) => <span key={index}><strong>{value}</strong><i style={{ height: `${Math.max((value / maxCurve) * 42, value ? 5 : 2)}px` }} /><small>{index === 5 ? "5+" : index}</small></span>)}
           </div>

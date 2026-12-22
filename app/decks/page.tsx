@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { buildCardSources } from "./card-sources";
 import { DeckLibrary } from "./DeckLibrary";
 
 export const metadata: Metadata = {
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 export default function DecksPage() {
   return (
     <main className="main">
-      <DeckLibrary />
+      <DeckLibrary sources={buildCardSources()} />
     </main>
   );
 }

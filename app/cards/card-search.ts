@@ -8,6 +8,11 @@ export function cardColor(card: UaCard) {
   return card.needEnergy?.match(/^[赤青黄緑紫]/)?.[0] ?? "";
 }
 
+/** Energy a card needs, whatever its color. */
+export function cardCost(card: UaCard) {
+  return Number.parseInt(card.needEnergy?.match(/\d+/)?.[0] || "0", 10);
+}
+
 /** Action point cards are kept beside a deck and do not count towards its 50 cards. */
 export function isActionPoint(card: UaCard) {
   return card.category === "アクションポイント";

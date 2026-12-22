@@ -198,7 +198,12 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .is-owned .stepper input { color: inherit; font-weight: 700; }
 .card__add, .card__count { position: absolute; right: 6px; display: grid; place-items: center; pointer-events: none; }
 .card__add { bottom: 6px; width: 28px; height: 28px; border-radius: 50%; background: var(--paper); }
+.card__limit { position: absolute; top: 6px; left: 6px; height: 28px; padding: 0 7px; border-radius: 5px; color: #fff; background: var(--danger); font: 700 16px/28px var(--condensed); }
 .card__count { top: 6px; min-width: 34px; height: 28px; padding: 0 6px; border-radius: 5px; color: #fff; background: var(--fill); font: 700 18px/1 var(--condensed); }
+
+.card--missing.is-complete .card__image img { filter: grayscale(1) opacity(.42); }
+.card__shop { min-height: 32px; display: flex; align-items: center; overflow: hidden; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.card__shop .icon { width: 16px; height: 16px; }
 
 /* ---------- Card details ---------- */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: end center; background: rgb(18 21 27 / .56); animation: dim .16s; }
@@ -240,10 +245,40 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .deck-card__cover img { width: 100%; aspect-ratio: 600 / 838; border-radius: 4.6% / 3.3%; }
 .deck-card__body { display: flex; align-items: center; gap: 10px; padding: 11px 6px 11px 12px; }
 .deck-card__body > div { min-width: 0; flex: 1; }
-.deck-card h2 { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.deck-card h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; white-space: nowrap; }
+.deck-card h2 > span { overflow: hidden; text-overflow: ellipsis; }
 .deck-card p { font-size: 13px; line-height: 1.35; }
 .deck-card p > span { white-space: nowrap; }
 .deck-card .text-button { color: inherit; }
+.deck-card__alert { flex: none; padding: 2px 6px; border-radius: 4px; color: var(--danger); background: #fff; font-size: 12px; font-weight: 700; }
+.deck-card__links { display: flex; justify-content: space-between; margin: 0 12px; border-top: 1px solid rgb(255 255 255 / .28); font-size: 14px; }
+.deck-card__links a { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; }
+.deck-card__links strong { font: 700 18px/1 var(--condensed); }
+.deck-card__links .icon { width: 15px; height: 15px; }
+.deck-choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.deck-choice .filter-toggle { max-width: 100%; display: flex; align-items: center; gap: 7px; }
+.deck-choice span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-choice b { font: 700 17px/1 var(--condensed); }
+.play-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.play-zone { margin-top: 22px; }
+.play-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.play-cards > * { aspect-ratio: 600 / 838; padding: 0; overflow: hidden; border: 0; border-radius: 4.6% / 3.3%; background: none; }
+.play-cards img { width: 100%; height: 100%; }
+.play-cards .play-cards__back { background: var(--fill); box-shadow: inset 0 0 0 5px var(--fill), inset 0 0 0 7px rgb(255 255 255 / .5); }
+.play-cards .play-cards__empty { border: 1px dashed #a9afba; }
+.draw-chances { margin-top: 30px; }
+.draw-chances > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.draw-chances > header > div { display: flex; gap: 8px; }
+.draw-chances table { width: 100%; margin-top: 10px; border-collapse: collapse; background: var(--paper); table-layout: fixed; }
+.draw-chances :is(th, td) { width: 38px; padding: 0; text-align: right; font: 600 15px/1.2 var(--condensed); font-variant-numeric: tabular-nums; }
+.draw-chances thead th { height: 34px; color: var(--muted); font: 400 12px/1 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; white-space: nowrap; }
+.draw-chances tr > :first-child { width: auto; padding-left: 10px; text-align: left; font-family: inherit; }
+.draw-chances tr > :last-child { padding-right: 10px; }
+.draw-chances tbody tr { height: 44px; border-top: 1px solid var(--line); }
+.draw-chances tbody button { width: 100%; min-height: 44px; padding: 0; overflow: hidden; border: 0; background: none; font-size: 14px; font-weight: 600; line-height: 1.25; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.draw-chances tbody small { display: block; color: var(--muted); font: 500 13px/1.2 var(--condensed); }
+.draw-chances tr[data-chosen] { background: var(--soft); }
+.draw-chances .draw-chances__chosen { color: #fff; background: var(--fill); }
 .action-points { margin-top: 40px; }
 .action-points > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .action-points > header .button { margin-left: auto; }
@@ -274,6 +309,11 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .deck-progress i { height: 100%; display: block; background: var(--fill); }
 .deck-facts { display: flex; justify-content: space-between; margin-top: 12px; color: var(--muted); font-size: 13px; }
 .deck-facts strong { margin-left: 2px; color: var(--text); font: 700 18px/1 var(--condensed); }
+.deck-exceeded { margin-top: 12px; padding: 9px 12px; border: 1px solid var(--danger); border-radius: 7px; font-size: 13px; }
+.deck-exceeded h3 { color: var(--danger); font-size: 13px; }
+.deck-exceeded p { display: flex; justify-content: space-between; gap: 10px; }
+.deck-exceeded p > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-exceeded strong { flex: none; font: 700 16px/1.3 var(--condensed); }
 .energy-curve { height: 88px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin: 12px 0 16px; text-align: center; font: 600 15px/1.2 var(--condensed); }
 .energy-curve span { display: grid; grid-template-rows: 1fr auto auto; align-items: end; }
 .energy-curve i { background: var(--fill); }
@@ -282,6 +322,18 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .deck-list button { position: relative; padding: 0; border: 0; background: none; }
 .deck-list img { width: 100%; aspect-ratio: 600 / 838; border-radius: 4.6% / 3.3%; }
 .deck-list span { position: absolute; right: 3px; bottom: 3px; padding: 2px 6px; border-radius: 4px; color: #fff; background: var(--text); font: 700 14px/1.2 var(--condensed); }
+@media (max-width: 699px) {
+  .draw-chances :is(th, td):nth-child(n + 8) { display: none; }
+  .draw-chances :is(th, td):nth-child(7) { padding-right: 8px; width: 46px; }
+}
+@media (max-width: 359px) {
+  .draw-chances :is(th, td):nth-child(n + 7) { display: none; }
+  .draw-chances :is(th, td):nth-child(6) { padding-right: 8px; width: 46px; }
+}
+@media (min-width: 700px) {
+  .play-cards { grid-template-columns: repeat(auto-fill, 118px); }
+  .draw-chances :is(th, td) { width: 58px; font-size: 16px; }
+}
 
 /* ---------- Release calendar ---------- */
 .release { max-width: 1160px; margin-bottom: 16px; overflow: hidden; border-radius: 8px; background: var(--paper); }

@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import { thumbnail } from "../card-image";
+import { buildWorks } from "../card-data";
+import { officialCardImage, thumbnail } from "../card-image";
 import { Icon } from "../components/Icon";
 import { ENERGY_HUES, palette } from "../components/palette";
-import {
-  liftedRestrictions,
-  restrictedCards,
-  restrictionEffectiveDate,
-  restrictionUpdatedAt,
-} from "./rules-data";
+import { tokyoDate } from "../upcoming/official-products";
+import { loadRestrictions } from "./restriction-source";
+import { liftedRestrictions } from "./rules-data";
 
 export const metadata: Metadata = {
   title: "規則與禁卡表｜UPTCG",
@@ -31,8 +29,8 @@ const limitHues = [ENERGY_HUES.赤, 50, ENERGY_HUES.黄];
 
 const ruleNotes = [
   { title: "作品统一", detail: "以卡号斜线后的作品代码为准，50 张卡必须相同。" },
-  { title: "同一卡号", detail: "普通版、平行版与其他异图合并计算，最多 4 张。" },
-  { title: "触发卡", detail: "特殊触发、颜色触发、最终触发各自合计最多 4 张。" },
+  { title: "同一卡号", detail: "以斜线后的编号为准，普通版、平行版与再录版合并计算，最多 4 张。" },
+  { title: "触发卡", detail: "特殊（スペシャル）、颜色（カラー）、最终（ファイナル）触发各自合计最多 4 张。" },
   { title: "胜利条件", detail: "对手生命区为 0；或对手牌库为 0，且在开始阶段无法抽牌。" },
   { title: "赛事", detail: "通常为 30 分钟一局。对规则有疑问时暂停游戏并呼叫裁判，以现场裁定为准。" },
 ];
@@ -52,9 +50,13 @@ function officialCardUrl(cardNo: string) {
   return `https://www.unionarena-tcg.com/jp/cardlist/detail.php?card_no=${encodeURIComponent(cardNo)}`;
 }
 
-export default function RulesPage() {
+export default async function RulesPage() {
+  const restrictedCards = await loadRestrictions();
+  const today = tokyoDate();
+  const inForceSince = restrictedCards.map((card) => card.effectiveDate).filter((date) => date <= today).sort().at(-1);
+  const workNames = new Map(buildWorks().map((work) => [work.code, work.name]));
   const limits = [0, 1, 2].map((limit) => ({
-    count: restrictedCards.filter((card) => Number(card.limit) === limit).length,
+    count: restrictedCards.filter((card) => card.limit === limit).length,
     label: limit ? `限制 ${limit} 张` : "禁止",
   }));
 
@@ -62,7 +64,7 @@ export default function RulesPage() {
     <main className="main main--reading">
       <header className="page-header">
         <h1>規則與禁卡表</h1>
-        <p className="stat-line"><span>官方更新 <strong>{displayDate(restrictionUpdatedAt)}</strong></span><span>生效 <strong>{displayDate(restrictionEffectiveDate)}</strong></span></p>
+        <p className="stat-line"><span>禁限卡生效 <strong>{inForceSince ? displayDate(inForceSince) : "-"}</strong></span></p>
       </header>
 
       <div className="groups">
@@ -83,10 +85,10 @@ export default function RulesPage() {
           </div>
           <div className="group">
             {restrictedCards.map((card) => (
-              <a className="row row--card" href={officialCardUrl(card.fullCardNo)} key={card.fullCardNo} target="_blank" rel="noreferrer">
-                <img src={thumbnail(card.image)} alt="" loading="lazy" decoding="async" />
-                <span>{card.name}<small>{card.shortCardNo} · {card.seriesName} · {displayDate(card.effectiveDate)}</small></span>
-                <output className="chip" style={palette(limitHues[Number(card.limit)])}>限制 {card.limit} 张</output>
+              <a className="row row--card" href={officialCardUrl(`${card.set}/${card.number}`)} key={card.number} target="_blank" rel="noreferrer">
+                <img src={thumbnail(officialCardImage(`${card.set}_${card.number}.png`))} alt="" loading="lazy" decoding="async" />
+                <span>{card.name}<small>{[card.number, workNames.get(card.number.split("-")[0]) ?? card.workName, displayDate(card.effectiveDate)].filter(Boolean).join(" · ")}</small></span>
+                <output className="chip" style={palette(limitHues[card.limit] ?? limitHues[2])}>{card.limit ? `限制 ${card.limit} 张` : "禁止"}</output>
               </a>
             ))}
             {liftedRestrictions.map((card) => (
