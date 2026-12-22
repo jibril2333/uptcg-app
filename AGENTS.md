@@ -17,8 +17,7 @@
   owner asks. Never build or start production by hand.
 - Workflows run on GitHub-hosted runners only.
 - Never read, copy, delete, reset, migrate, or otherwise modify production data
-  on the NAS, or its backup under
-  `/Users/rei/Library/Application Support/UPTCG/data`.
+  on the NAS.
 - Do not run `npm run sync:all` or production card-data synchronization in a
   Codex task unless the issue explicitly targets the sync pipeline and the run
   uses disposable test directories.
@@ -30,8 +29,7 @@
 ## Verification and handoff
 
 - Before handoff, run `npm run lint` and `npm test`. `npm test` includes the
-  production build. The repository currently has pre-existing lint failures;
-  report the exact result and do not introduce additional lint errors.
+  production build. Both must pass; report the exact result.
 - Report the commands and results in the pull request.
 - PR descriptions must summarize the change, map results to the acceptance
   criteria, describe compatibility and data impact, and state that no deploy,
