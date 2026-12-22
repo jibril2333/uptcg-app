@@ -13,8 +13,8 @@ export function workTheme(workCode = "", cardColor = "") {
     "--work-fill": `hsl(${hue} 65% 82%)`,
     "--work-accent-ink": "#102030",
     "--work-light": `hsl(${hue} 62% 88%)`,
-    "--work-ambient": `hsl(${hue} 70% 82% / .5)`,
-    "--work-ambient-secondary": `hsl(${(hue + 42) % 360} 65% 87% / .4)`,
-    "--work-glass-tint": `hsl(${hue} 60% 97% / .48)`,
+    "--work-ambient": `hsl(${hue} 85% 74%)`,
+    "--work-ambient-secondary": `hsl(${(hue + 62) % 360} 80% 80%)`,
+    "--work-ambient-tertiary": `hsl(${(hue + 310) % 360} 82% 82%)`,
   };
 }

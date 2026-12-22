@@ -1,0 +1,60 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { cardImageUrl } from "../card-image";
+import type { UaCard } from "../cards/CardCatalog";
+import { GlassSurface } from "./GlassSurface";
+import { Icon } from "./Icon";
+
+export function CardDetail({ card, onClose }: { card: UaCard; onClose: () => void }) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const opener = document.activeElement;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", closeOnEscape);
+    document.documentElement.classList.add("has-sheet");
+    closeButton.current?.focus({ preventScroll: true });
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      document.documentElement.classList.remove("has-sheet");
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+    };
+  }, [onClose]);
+
+  const facts = [
+    ["颜色 / 能量", card.needEnergy],
+    ["AP", card.ap],
+    ["BP", card.bp],
+    ["类型", card.category],
+  ];
+  const details = [
+    ["特征", card.attributes],
+    ["产生能量", card.generatedEnergy?.join(" · ")],
+    ["效果", card.effect],
+    ["触发", card.trigger],
+  ];
+
+  return (
+    <div className="sheet-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose(); }}>
+      <GlassSurface><section className="card-sheet" role="dialog" aria-modal="true" aria-labelledby="card-sheet-title">
+        <div className="card-sheet__scroll">
+          <div className="card-sheet__image"><img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} /></div>
+          <div className="card-sheet__content">
+            <p className="card-sheet__number">{card.cardNo} · {card.rarity || "-"}</p>
+            <h2 id="card-sheet-title">{card.name}</h2>
+            {card.ruby && <p className="card-sheet__ruby">{card.ruby}</p>}
+            <div className="card-facts">
+              {facts.map(([label, value]) => <span key={label}><small>{label}</small><strong>{value || "-"}</strong></span>)}
+            </div>
+            <dl className="card-details">
+              {details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "-"}</dd></div>)}
+            </dl>
+            <a className="button" href={card.detailOfficialUrl} target="_blank" rel="noreferrer">官方資料<Icon name="external" /></a>
+          </div>
+        </div>
+        <button ref={closeButton} className="card-sheet__close round-button" type="button" aria-label="关闭卡牌详情" onClick={onClose}><Icon name="close" /></button>
+      </section></GlassSurface>
+    </div>
+  );
+}

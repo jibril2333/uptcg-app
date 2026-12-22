@@ -29,4 +29,4 @@
 - [ ] 本任务未部署生产环境
 - [ ] 本任务未操作 `/Users/rei/Library/Application Support/UPTCG/data`
 
-> 合并到 `main` 会触发现有的本机生产部署。请在人工审核通过并确认可以部署后再合并。
+> 合并到 `main` 会构建镜像并发布到 NAS。请在人工审核通过并确认可以部署后再合并。

@@ -1,0 +1,150 @@
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
+import { GlassSurface } from "./GlassSurface";
+
+/** Movement in pixels before a press counts as dragging the lens. */
+const DRAG_THRESHOLD = 6;
+
+/**
+ * A list of links with one glass lens marking the current page. Pressing lifts
+ * the lens above the labels, it follows the finger, and releasing opens the
+ * link it stopped on. Plain clicks and the keyboard use the links as usual.
+ */
+export function LensNavigation({ activeKey, children, className, label, minimizes = false }: {
+  activeKey: string;
+  children: ReactNode;
+  className: string;
+  label: string;
+  minimizes?: boolean;
+}) {
+  const root = useRef<HTMLElement>(null);
+  const lens = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const nav = root.current;
+    const marker = lens.current;
+    if (!nav || !marker) return;
+    const links = () => [...nav.querySelectorAll<HTMLAnchorElement>("a")];
+    const current = () => nav.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
+    let pressed: HTMLAnchorElement | null = null;
+    let target: HTMLAnchorElement | null = null;
+    let origin = { x: 0, y: 0 };
+    let dragged = false;
+    let settle = 0;
+
+    const place = (link: HTMLAnchorElement | null, offset = { x: 0, y: 0 }) => {
+      if (!link) return;
+      marker.style.width = `${link.offsetWidth}px`;
+      marker.style.height = `${link.offsetHeight}px`;
+      marker.style.setProperty("--lens-x", `${link.offsetLeft + offset.x}px`);
+      marker.style.setProperty("--lens-y", `${link.offsetTop + offset.y}px`);
+    };
+    const nearest = (event: PointerEvent) => links().reduce<HTMLAnchorElement | null>((best, link) => {
+      const distance = (item: HTMLAnchorElement) => {
+        const box = item.getBoundingClientRect();
+        return Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2);
+      };
+      return !best || distance(link) < distance(best) ? link : best;
+    }, null);
+    const lift = () => { window.clearTimeout(settle); marker.dataset.lifted = "true"; };
+    const rest = () => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(() => { delete marker.dataset.lifted; }, 260);
+    };
+
+    const press = (event: PointerEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      if (nav.hasAttribute("data-minimized")) return;
+      pressed = target = link;
+      origin = { x: event.clientX, y: event.clientY };
+      dragged = false;
+      lift();
+      place(link);
+    };
+    const drag = (event: PointerEvent) => {
+      if (!pressed) return;
+      if (!dragged && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < DRAG_THRESHOLD) return;
+      dragged = true;
+      marker.dataset.dragging = "true";
+      target = nearest(event) ?? target;
+      const all = links();
+      const first = all[0];
+      const last = all[all.length - 1];
+      if (!first || !last) return;
+      const bounds = nav.getBoundingClientRect();
+      const along = (pointer: number, size: number, from: number, to: number) => Math.max(from, Math.min(to, pointer - size / 2));
+      marker.style.setProperty("--lens-x", `${along(event.clientX - bounds.left, marker.offsetWidth, first.offsetLeft, last.offsetLeft)}px`);
+      marker.style.setProperty("--lens-y", `${along(event.clientY - bounds.top, marker.offsetHeight, first.offsetTop, last.offsetTop)}px`);
+    };
+    const release = (event: PointerEvent) => {
+      if (!pressed) return;
+      const link = event.type === "pointerup" ? target : current();
+      const openLink = dragged && event.type === "pointerup" && link && link !== pressed;
+      delete marker.dataset.dragging;
+      place(link);
+      pressed = null;
+      rest();
+      if (openLink) link.click();
+    };
+    // The browser clicks the link a drag started on; only the last one counts.
+    const click = (event: MouseEvent) => {
+      if (nav.hasAttribute("data-minimized")) {
+        event.preventDefault();
+        event.stopPropagation();
+        nav.removeAttribute("data-minimized");
+        return;
+      }
+      if (dragged && event.isTrusted) {
+        const link = event.target instanceof Element ? event.target.closest("a") : null;
+        if (link !== target) { event.preventDefault(); event.stopPropagation(); }
+        dragged = false;
+      }
+    };
+
+    const observer = new ResizeObserver(() => { if (!pressed) place(current()); });
+    observer.observe(nav);
+    place(current());
+    nav.addEventListener("pointerdown", press);
+    window.addEventListener("pointermove", drag, { passive: true });
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    nav.addEventListener("click", click, true);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(settle);
+      nav.removeEventListener("pointerdown", press);
+      window.removeEventListener("pointermove", drag);
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+      nav.removeEventListener("click", click, true);
+    };
+  }, [activeKey]);
+
+  // The tab bar shrinks to the current page while reading down, and returns on
+  // the way up.
+  useEffect(() => {
+    const nav = root.current;
+    if (!minimizes || !nav) return;
+    let previous = window.scrollY;
+    const scroll = () => {
+      const position = window.scrollY;
+      if (Math.abs(position - previous) < 12) return;
+      nav.toggleAttribute("data-minimized", position > previous && position > 120);
+      previous = position;
+    };
+    window.addEventListener("scroll", scroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", scroll);
+      nav.removeAttribute("data-minimized");
+    };
+  }, [activeKey, minimizes]);
+
+  return (
+    <nav ref={root} className={`lens-navigation ${className}`} aria-label={label}>
+      <GlassSurface variant="clear"><span ref={lens} className="lens" aria-hidden="true" /></GlassSurface>
+      {children}
+    </nav>
+  );
+}

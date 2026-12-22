@@ -24,9 +24,10 @@ export async function GET(request: Request) {
     const upstream = await fetch(imageUrl, {
       headers: {
         Accept: "image/avif,image/webp,image/png,image/*",
-        "User-Agent": "UPTCG-deck-export/1.0",
+        "User-Agent": "UPTCG/1.0",
       },
       redirect: "error",
+      signal: AbortSignal.timeout(20_000),
     });
     const contentType = upstream.headers.get("content-type") || "";
     if (!upstream.ok || !contentType.startsWith("image/")) {
@@ -34,7 +35,8 @@ export async function GET(request: Request) {
     }
 
     const headers = new Headers({
-      "cache-control": "no-store",
+      // The address carries a version, so a new print gets a new address.
+      "cache-control": "public, max-age=2592000",
       "content-type": contentType,
       "x-content-type-options": "nosniff",
     });

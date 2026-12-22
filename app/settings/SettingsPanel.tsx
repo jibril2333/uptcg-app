@@ -8,6 +8,7 @@ import {
   type CollectionEntry,
 } from "../collection/collection-storage";
 import { storePinnedCodes } from "../components/pinned-series-storage";
+import { Icon } from "../components/Icon";
 import { NtfySettingsPanel } from "./NtfySettings";
 
 type BackupFile = {
@@ -164,7 +165,7 @@ export function SettingsPanel({
       setSnapshot(await readDatabaseSnapshot());
       setNotice("");
     } catch {
-      setNotice("暂时无法读取本机数据库，请稍后重试。");
+      setNotice("数据库读取失败，请稍后重试。");
     }
   }, []);
 
@@ -196,7 +197,7 @@ export function SettingsPanel({
 
   useEffect(() => {
     if (cardUpdate?.isRunning || !cardUpdate?.lastSuccessAt || !cardUpdateNotice.includes("更新正在后台进行")) return;
-    setCardUpdateNotice("卡牌数据已更新。新作品和新分类已经可以选择。");
+    setCardUpdateNotice("卡牌数据已更新。");
   }, [cardUpdate?.isRunning, cardUpdate?.lastSuccessAt, cardUpdateNotice]);
 
   const startCardUpdate = async () => {
@@ -212,7 +213,7 @@ export function SettingsPanel({
       setCardUpdate(next);
       if (response.status === 409) setCardUpdateNotice("已有一个更新任务正在运行。");
       else if (!response.ok) throw new Error("update_failed");
-      else setCardUpdateNotice("更新正在后台进行。可以留在此页查看进度，也可以继续使用网站。");
+      else setCardUpdateNotice("更新正在后台进行。");
     } catch {
       setCardUpdateNotice("无法启动更新，现有卡牌数据没有被修改。");
     } finally {
@@ -239,7 +240,7 @@ export function SettingsPanel({
       const frequency = UPDATE_INTERVAL_OPTIONS.find((option) => option.hours === next.intervalHours)?.label ?? `每 ${next.intervalHours} 小时`;
       setCardUpdateNotice(next.autoUpdate
         ? `自动更新计划已保存：${frequency}，日本时间 ${next.scheduleTime}。`
-        : "自动更新计划已保存，开启后生效。仍可随时手动更新。");
+        : "自动更新计划已保存。");
     } catch {
       setCardUpdateNotice("自动更新设置保存失败，请重试。");
     } finally {
@@ -266,7 +267,7 @@ export function SettingsPanel({
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setSnapshot(current);
-      setNotice("备份文件已下载。请把它保存在安全的位置。");
+      setNotice("备份文件已下载。");
     } catch {
       setNotice("备份失败，数据库没有被修改。请稍后重试。");
     } finally {
@@ -317,127 +318,86 @@ export function SettingsPanel({
   };
 
   const stats = snapshot ? snapshotStats(snapshot) : null;
+  const lastUpdate = cardUpdate?.lastSuccessAt || cardUpdate?.catalog.syncedAt || syncedAt;
   const pendingStats = pendingBackup ? snapshotStats(pendingBackup.data) : null;
 
   return (
-    <div className="settings-content">
-      <section className="settings-section" aria-labelledby="settings-data-title">
-        <div className="settings-section__heading">
-          <div><p>OVERVIEW</p><h2 id="settings-data-title">数据概览</h2></div>
-          <button type="button" onClick={() => void refreshSnapshot()} disabled={isBusy}>刷新</button>
-        </div>
-        <div className="settings-stat-grid" aria-live="polite">
-          <article><span>牌组</span><strong>{stats?.decks ?? "—"}</strong><small>副</small></article>
-          <article><span>收藏种类</span><strong>{stats?.collectionKinds ?? "—"}</strong><small>种</small></article>
-          <article><span>收藏数量</span><strong>{stats?.collectionCopies ?? "—"}</strong><small>张</small></article>
-          <article><span>置顶作品</span><strong>{stats?.pinned ?? "—"}</strong><small>个</small></article>
+    <div className="groups">
+      <section aria-labelledby="settings-data-title">
+        <header><h2 id="settings-data-title">数据概览</h2><button className="text-button" type="button" onClick={() => void refreshSnapshot()} disabled={isBusy}>刷新</button></header>
+        <div className="tiles" aria-live="polite">
+          <div><span>牌组</span><strong>{stats?.decks ?? "—"}<small>副</small></strong></div>
+          <div><span>收藏种类</span><strong>{stats?.collectionKinds ?? "—"}<small>种</small></strong></div>
+          <div><span>收藏数量</span><strong>{stats?.collectionCopies ?? "—"}<small>张</small></strong></div>
+          <div><span>置顶作品</span><strong>{stats?.pinned ?? "—"}<small>个</small></strong></div>
         </div>
       </section>
 
-      <section className="settings-section" aria-labelledby="settings-update-title">
-        <div className="settings-section__heading">
-          <div><p>CARD DATA</p><h2 id="settings-update-title">卡牌数据</h2></div>
-          <span className={`settings-update-status${cardUpdate?.isRunning ? " is-running" : ""}`}>
-            {cardUpdate?.isRunning ? "正在更新" : "增量更新"}
-          </span>
-        </div>
-        <div className="settings-catalog-panel">
-          <div className="settings-catalog-summary">
-            <span>当前卡表</span>
-            <strong>{(cardUpdate?.catalog.cardCount ?? cardCount).toLocaleString("zh-CN")} <small>张</small></strong>
-            <p>{cardUpdate?.catalog.workCount ?? workCount} 个作品 · {cardUpdate?.catalog.productCount ?? productCount} 个分类</p>
-          </div>
-          <div className="settings-catalog-actions">
-            <button className="settings-primary-button" type="button" disabled={isUpdateSaving || cardUpdate?.isRunning} onClick={() => void startCardUpdate()}>
-              {cardUpdate?.isRunning ? "更新进行中…" : "立即检查更新"}
+      <section aria-labelledby="settings-update-title">
+        <header><h2 id="settings-update-title">卡牌数据</h2></header>
+        <div className="group">
+          <div className="row">
+            <span>当前卡表<small>{cardUpdate?.catalog.workCount ?? workCount} 个作品 · {cardUpdate?.catalog.productCount ?? productCount} 个产品 · {(cardUpdate?.catalog.cardCount ?? cardCount).toLocaleString("zh-CN")} 张</small></span>
+            <button className="button" type="button" disabled={isUpdateSaving || cardUpdate?.isRunning} onClick={() => void startCardUpdate()}>
+              {cardUpdate?.isRunning ? "正在更新" : "检查更新"}
             </button>
-            <div className={`settings-schedule-control${cardUpdate?.autoUpdate ? " is-on" : ""}`} aria-label="自动更新计划" role="group">
-              <button
-                className="settings-schedule-toggle"
-                type="button"
-                role="switch"
-                aria-checked={cardUpdate?.autoUpdate ?? false}
-                disabled={isUpdateSaving || !cardUpdate}
-                onClick={() => void saveAutoUpdate({ enabled: !cardUpdate?.autoUpdate })}
-              >
-                <span aria-hidden="true" />
-                <strong>自动更新</strong>
-                <small>{cardUpdate?.autoUpdate ? "开" : "关"}</small>
-              </button>
-              <span className="settings-schedule-divider" aria-hidden="true" />
-              <label>
-                <span className="sr-only">自动更新频率</span>
-                <select
-                  aria-label="自动更新频率"
-                  disabled={isUpdateSaving || !cardUpdate}
-                  value={cardUpdate?.intervalHours ?? 24}
-                  onChange={(event) => void saveAutoUpdate({ intervalHours: Number(event.target.value) })}
-                >
-                  {UPDATE_INTERVAL_OPTIONS.map((option) => <option key={option.hours} value={option.hours}>{option.label}</option>)}
-                </select>
-              </label>
-              <span className="settings-schedule-divider" aria-hidden="true" />
-              <label className="settings-schedule-time">
-                <span className="sr-only">自动更新时间（日本时间）</span>
-                <input
-                  aria-label="自动更新时间（日本时间）"
-                  disabled={isUpdateSaving || !cardUpdate}
-                  type="time"
-                  value={cardUpdate?.scheduleTime ?? "04:00"}
-                  onChange={(event) => void saveAutoUpdate({ scheduleTime: event.target.value })}
-                />
-                <small>JST</small>
-              </label>
-            </div>
           </div>
+          <div className="row">
+            <span id="auto-update-label">自动更新</span>
+            <button className="switch" type="button" role="switch" aria-labelledby="auto-update-label" aria-checked={cardUpdate?.autoUpdate ?? false} disabled={isUpdateSaving || !cardUpdate} onClick={() => void saveAutoUpdate({ enabled: !cardUpdate?.autoUpdate })}><i /></button>
+          </div>
+          <label className="row">
+            <span>更新频率</span>
+            <select
+              aria-label="自动更新频率"
+              disabled={isUpdateSaving || !cardUpdate}
+              value={cardUpdate?.intervalHours ?? 24}
+              onChange={(event) => void saveAutoUpdate({ intervalHours: Number(event.target.value) })}
+            >
+              {UPDATE_INTERVAL_OPTIONS.map((option) => <option key={option.hours} value={option.hours}>{option.label}</option>)}
+            </select>
+          </label>
+          <label className="row">
+            <span>更新时间<small>日本时间</small></span>
+            <input
+              aria-label="自动更新时间（日本时间）"
+              disabled={isUpdateSaving || !cardUpdate}
+              type="time"
+              value={cardUpdate?.scheduleTime ?? "04:00"}
+              onChange={(event) => void saveAutoUpdate({ scheduleTime: event.target.value })}
+            />
+          </label>
+          <div className="row"><span>上次更新</span><output>{lastUpdate ? backupDate(lastUpdate) : "—"}</output></div>
+          <div className="row"><span>下次更新</span><output>{cardUpdate?.autoUpdate && cardUpdate.nextCheckAt ? backupDate(cardUpdate.nextCheckAt) : "—"}</output></div>
         </div>
-        <div className="settings-update-meta">
-          <span>{cardUpdate?.autoUpdate && cardUpdate.nextCheckAt
-            ? `下次 ${backupDate(cardUpdate.nextCheckAt)}`
-            : cardUpdate?.lastSuccessAt
-              ? `上次 ${backupDate(cardUpdate.lastSuccessAt)}`
-              : (cardUpdate?.catalog.syncedAt ?? syncedAt)
-                ? `卡表 ${backupDate(cardUpdate?.catalog.syncedAt ?? syncedAt)}`
-                : "尚无更新记录"}</span>
-          <span>新作品与新分类会自动收录</span>
-        </div>
-        {cardUpdateNotice && <p className={`settings-notice${cardUpdate?.lastError && !cardUpdate.isRunning ? " is-error" : ""}`} role="status">{cardUpdateNotice}</p>}
+        {cardUpdateNotice && <p className={`notice${cardUpdate?.lastError && !cardUpdate.isRunning ? " is-error" : ""}`} role="status">{cardUpdateNotice}</p>}
       </section>
 
       <NtfySettingsPanel />
 
-      <section className="settings-section" aria-labelledby="settings-backup-title">
-        <div className="settings-section__heading">
-          <div><p>BACKUP</p><h2 id="settings-backup-title">备份与恢复</h2></div>
-        </div>
-        <div className="settings-action-grid">
-          <article className="settings-action-card">
-            <span className="settings-action-card__icon" aria-hidden="true">↓</span>
-            <div><h3>导出备份</h3><small>牌组、收藏与置顶</small></div>
-            <button className="settings-primary-button" type="button" disabled={isBusy} onClick={() => void exportBackup()}>导出 JSON</button>
-          </article>
-          <article className="settings-action-card">
-            <span className="settings-action-card__icon" aria-hidden="true">↑</span>
-            <div><h3>恢复备份</h3><small>合并导入，不清空现有资料</small></div>
-            <input ref={fileInput} hidden type="file" accept="application/json,.json" onChange={(event) => void chooseBackup(event.target.files?.[0])} />
-            <button type="button" disabled={isBusy} onClick={() => fileInput.current?.click()}>选择文件</button>
-          </article>
-        </div>
-
-        {pendingBackup && pendingStats && (
-          <div className="settings-restore-preview" role="status">
-            <div>
-              <span>等待确认</span>
-              <strong>{backupDate(pendingBackup.exportedAt)}</strong>
-              <small>{pendingStats.decks} 副牌组 · {pendingStats.collectionKinds} 种／{pendingStats.collectionCopies} 张收藏 · {pendingStats.pinned} 个置顶</small>
-            </div>
-            <div>
-              <button type="button" disabled={isBusy} onClick={() => setPendingBackup(null)}>取消</button>
-              <button className="settings-primary-button" type="button" disabled={isBusy} onClick={() => void restoreBackup()}>确认恢复</button>
-            </div>
+      <section aria-labelledby="settings-backup-title">
+        <header><h2 id="settings-backup-title">备份与恢复</h2></header>
+        <div className="group">
+          <div className="row">
+            <span>导出备份<small>牌组、收藏与置顶</small></span>
+            <button className="button" type="button" disabled={isBusy} onClick={() => void exportBackup()}><Icon name="download" />导出</button>
           </div>
-        )}
-        {notice && <p className="settings-notice" role="status">{notice}</p>}
+          <div className="row">
+            <span>恢复备份<small>与现有资料合并</small></span>
+            <button className="button" type="button" disabled={isBusy} onClick={() => fileInput.current?.click()}><Icon name="upload" />选择文件</button>
+            <input ref={fileInput} className="sr-only" type="file" accept="application/json,.json" aria-label="选择备份文件" onChange={(event) => void chooseBackup(event.target.files?.[0])} />
+          </div>
+          {pendingBackup && pendingStats && (
+            <div className="row row--stacked" aria-live="polite">
+              <span>{backupDate(pendingBackup.exportedAt)}<small>{pendingStats.decks} 副牌组 · {pendingStats.collectionKinds} 种收藏 · {pendingStats.pinned} 个置顶</small></span>
+              <div>
+                <button className="button" type="button" disabled={isBusy} onClick={() => setPendingBackup(null)}>取消</button>
+                <button className="button button--prominent" type="button" disabled={isBusy} onClick={() => void restoreBackup()}>恢复</button>
+              </div>
+            </div>
+          )}
+        </div>
+        {notice && <p className="notice" role="status">{notice}</p>}
       </section>
     </div>
   );

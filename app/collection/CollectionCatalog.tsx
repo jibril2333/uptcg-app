@@ -1,8 +1,10 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CardDetail } from "../components/CardDetail";
+import { FilterBar, FilterSelect, FilterToggle } from "../components/FilterBar";
+import { SeriesHero, SeriesPicker } from "../components/SeriesHero";
 import { useWorkTheme } from "../components/WorkTheme";
-import { GlassSurface } from "../components/GlassSurface";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { cardImageUrl } from "../card-image";
 import type { UaCard, UaWork } from "../cards/CardCatalog";
 import { loadCollection, storeCollectionEntry, type CollectionEntries, type CollectionEntry } from "./collection-storage";
@@ -33,7 +35,7 @@ export function CollectionCatalog({ works }: { works: UaWork[] }) {
   const cardCache = useRef(new Map<string, UaCard[]>());
 
   const activeWork = works.find((work) => work.code === activeWorkCode);
-  useWorkTheme(activeWork?.code);
+  useWorkTheme(activeWork?.code, undefined, activeWork?.image);
   const datasets = activeWork?.datasets ?? EMPTY_DATASETS;
   const collectionItems = useMemo(() => Object.values(entries).filter((entry) => entry.count > 0), [entries]);
   const totalCopies = useMemo(() => collectionItems.reduce((total, entry) => total + entry.count, 0), [collectionItems]);
@@ -97,15 +99,6 @@ export function CollectionCatalog({ works }: { works: UaWork[] }) {
       });
     return () => { cancelled = true; };
   }, [datasets]);
-
-  useEffect(() => {
-    if (!selected) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSelected(null);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [selected]);
 
   const rarityOptions = useMemo(() => unique(cards.map((card) => card.rarity)), [cards]);
   const colorOptions = useMemo(() => unique(cards.map(cardColor)), [cards]);
@@ -177,141 +170,87 @@ export function CollectionCatalog({ works }: { works: UaWork[] }) {
       .catch(() => setStorageNotice("保存失败，请重试"));
   };
 
+  const closeDetail = useCallback(() => setSelected(null), []);
+  const isFiltered = Boolean(query) || rarity !== "all" || color !== "all" || category !== "all" || ownedOnly;
+
+  if (!activeWork) {
+    return (
+      <>
+        <header className="page-header">
+          <h1>我的收集</h1>
+          <p className="stat-line"><span><strong>{collectionItems.length}</strong> 种</span><span><strong>{totalCopies}</strong> 张</span></p>
+        </header>
+        <SeriesPicker
+          works={works}
+          verb="收藏"
+          onSelect={(work) => selectWork(work.code)}
+          describe={(work) => {
+            const owned = collectionByWork.get(work.code) ?? { copies: 0, kinds: 0 };
+            return `${owned.kinds} 种 · ${owned.copies} 张`;
+          }}
+        />
+      </>
+    );
+  }
+
   return (
     <>
-      <header
-        className={`collection-hero catalog-context-hero${activeWork ? " is-series" : ""}`}
-        data-series-code={activeWork?.code}
-        style={activeWork ? { "--catalog-series-cover": `url("${activeWork.image}")` } as CSSProperties : undefined}
-      >
-        <div>
-          {activeWork ? (
-            <>
-              <button className="catalog-hero-back" type="button" onClick={returnToWorks}>← 所有作品</button>
-              <p>{activeWork.code} · MY UNION ARENA COLLECTION</p>
-              <h1>{activeWork.name}</h1>
-              <span>{activeWork.originalName}</span>
-            </>
-          ) : (
-            <>
-              <p>MY UNION ARENA COLLECTION</p>
-              <h1>我的收集</h1>
-              <span>记录你已经拥有的卡牌和数量，资料保存在这台 Mac 的数据库中。</span>
-            </>
-          )}
-        </div>
-        <div className="collection-summary" aria-label={activeWork ? "当前作品收集统计" : "收集统计"}>
-          <span><strong>{activeWork ? activeWorkOwned.kinds : collectionItems.length}</strong><small>{activeWork ? "本作种类" : "种卡牌"}</small></span>
-          <span><strong>{activeWork ? activeWorkOwned.copies : totalCopies}</strong><small>{activeWork ? "本作张数" : "张总数"}</small></span>
-        </div>
-      </header>
+      <SeriesHero work={activeWork} onBack={returnToWorks}>
+        <span><strong>{activeWorkOwned.kinds}</strong> 种</span>
+        <span><strong>{activeWorkOwned.copies}</strong> 张</span>
+      </SeriesHero>
 
-      <section className={`collection-catalog${activeWork ? "" : " collection-catalog--series"}`} aria-label={activeWork ? `${activeWork.name}收藏目录` : "收藏作品目录"}>
-        {!activeWork ? (
-          <div className="series-picker">
-            <div className="series-picker__heading">
-              <div>
-                <p>SELECT A SERIES</p>
-                <h2>先选择作品</h2>
-              </div>
-              <span>目前收录 {works.length} 个作品</span>
-            </div>
-            <div className="series-picker__grid">
-              {works.map((work) => {
-                const owned = collectionByWork.get(work.code) ?? { copies: 0, kinds: 0 };
-                return (
-                  <button className="series-choice" key={work.code} type="button" onClick={() => selectWork(work.code)} aria-label={`查看${work.name}收藏`}>
-                    <img src={work.image} alt="" referrerPolicy="no-referrer" />
-                    <span className="series-choice__shade" />
-                    <span className="series-choice__code">{work.code}</span>
-                    <span className="series-choice__meta">
-                      <strong>{work.name}</strong>
-                      <small>已拥有 {owned.kinds} 种 · {owned.copies} 张</small>
-                    </span>
-                    <span className="series-choice__arrow" aria-hidden="true">›</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <>
+      <div className="glass-bar">
+        <FilterBar query={query} setQuery={setQuery} placeholder="卡名、编号或效果" isFiltered={isFiltered} onReset={resetFilters}>
+          <FilterSelect label="稀有度" allLabel="全部稀有度" options={rarityOptions} value={rarity} onChange={setRarity} />
+          <FilterSelect label="颜色" allLabel="全部颜色" options={colorOptions} value={color} onChange={setColor} />
+          <FilterSelect label="卡牌类型" allLabel="全部类型" options={categoryOptions} value={category} onChange={setCategory} />
+          <FilterToggle checked={ownedOnly} onChange={setOwnedOnly}>已拥有</FilterToggle>
+        </FilterBar>
+      </div>
+
+      <section className="card-area" aria-label={`${activeWork.name}收藏目录`}>
         {isLoading ? (
-          <div className="card-loading" role="status"><span /><p>正在读取 {activeWork?.name} 全系列卡牌资料…</p></div>
+          <div className="placeholder" role="status"><span className="spinner" /><p>正在读取卡牌资料</p></div>
         ) : loadError ? (
-          <div className="card-empty"><span>!</span><h2>读取失败</h2><p>{loadError}</p></div>
+          <div className="placeholder"><h2>卡牌资料读取失败</h2><p>{loadError}</p></div>
         ) : (
           <>
-            <GlassSurface><div className="collection-filters">
-              <label className="collection-search"><span>搜索卡名、编号或效果</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="输入关键词…" /></label>
-              <label><span>稀有度</span><select value={rarity} onChange={(event) => setRarity(event.target.value)}><option value="all">全部</option>{rarityOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
-              <label><span>颜色</span><select value={color} onChange={(event) => setColor(event.target.value)}><option value="all">全部</option>{colorOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
-              <label><span>卡牌类型</span><select value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">全部</option>{categoryOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
-              <label className="collection-owned-filter"><input type="checkbox" checked={ownedOnly} onChange={(event) => setOwnedOnly(event.target.checked)} /><span>只看已拥有</span></label>
-            </div></GlassSurface>
-
-            <div className="collection-results">
-              <p><span>{activeWork?.code}</span> · 全系列 · 已拥有 <strong>{currentOwnedKinds}</strong> / {cards.length} 种，共 <strong>{currentOwnedCopies}</strong> 张 · 当前显示 {filteredCards.length} 张</p>
-              <div>{storageNotice && <span className="collection-sync-status" role="status">{storageNotice}</span>}{(query || rarity !== "all" || color !== "all" || category !== "all" || ownedOnly) && <button type="button" onClick={resetFilters}>清除筛选</button>}</div>
-            </div>
-
+            <p className="result-line">
+              已拥有 <strong>{currentOwnedKinds}</strong> / {cards.length} 种 · {currentOwnedCopies} 张 · 显示 {filteredCards.length} 张
+              {storageNotice && <span role="status">{storageNotice}</span>}
+            </p>
             {filteredCards.length ? (
-              <div className="collection-card-grid">
+              <div className="card-grid">
                 {filteredCards.map((card) => {
                   const count = entries[card.image]?.count || 0;
                   return (
-                    <article className={`collection-card${count ? " is-owned" : ""}`} data-color={cardColor(card)} key={card.image}>
-                      <div className="collection-card__image">
-                        <button className="collection-card__detail-trigger" type="button" onClick={() => setSelected(card)} aria-label={`查看${card.name}卡牌详情`}>
-                          <img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} loading="lazy" referrerPolicy="no-referrer" />
+                    <article className={`card card--collectable${count ? " is-owned" : ""}`} key={card.image}>
+                      <div className="card__image">
+                        <button type="button" onClick={() => setSelected(card)} aria-label={`查看${card.name}卡牌详情`}>
+                          <img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} loading="lazy" />
                         </button>
-                        {count > 0 && <span className="collection-card__owned">已拥有 ×{count}</span>}
-                        <div className="collection-card__controls" aria-label={`${card.name}拥有数量`}>
+                        {card.rarity && <span className="card__badge">{card.rarity}</span>}
+                        <div className="stepper" role="group" aria-label={`${card.name}拥有数量`}>
                           <button type="button" disabled={!count} onClick={() => setCardCount(card, count - 1)} aria-label={`减少一张${card.name}`}>−</button>
                           <input type="number" min="0" max="99" inputMode="numeric" value={count} onChange={(event) => setCardCount(card, Number.parseInt(event.target.value || "0", 10))} aria-label={`${card.name}数量`} />
                           <button type="button" onClick={() => setCardCount(card, count + 1)} aria-label={`增加一张${card.name}`}>＋</button>
                         </div>
                       </div>
-                      <div className="collection-card__meta"><strong>{card.name}</strong><small>{card.cardNo} · {card.rarity || "-"}</small></div>
+                      <strong>{card.name}</strong>
+                      <small>{card.cardNo}</small>
                     </article>
                   );
                 })}
               </div>
             ) : (
-              <div className="card-empty"><span>⌕</span><h2>{ownedOnly ? "这个系列还没有已拥有的卡牌" : "没有符合条件的卡牌"}</h2><p>{ownedOnly ? "取消“只看已拥有”后开始记录。" : "试试缩短关键词或清除筛选条件。"}</p></div>
+              <div className="placeholder"><h2>暂无符合条件的卡牌</h2></div>
             )}
-          </>
-        )}
           </>
         )}
       </section>
 
-      {selected && (
-        <div className="card-modal" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) setSelected(null); }}>
-          <GlassSurface><section className="card-modal__panel" role="dialog" aria-modal="true" aria-labelledby="collection-card-modal-title">
-            <GlassSurface><button className="card-modal__close" type="button" aria-label="关闭卡牌详情" onClick={() => setSelected(null)}>×</button></GlassSurface>
-            <div className="card-modal__image"><img src={cardImageUrl(selected)} alt={`${selected.cardNo} ${selected.name}`} referrerPolicy="no-referrer" /></div>
-            <div className="card-modal__content">
-              <p className="card-modal__eyebrow">{selected.cardNo} · {selected.rarity || "-"}</p>
-              <h2 id="collection-card-modal-title">{selected.name}</h2>
-              {selected.ruby && <p className="card-modal__ruby">{selected.ruby}</p>}
-              <div className="card-stat-row">
-                <span><small>颜色 / 能量</small><strong>{selected.needEnergy || "-"}</strong></span>
-                <span><small>AP</small><strong>{selected.ap || "-"}</strong></span>
-                <span><small>BP</small><strong>{selected.bp || "-"}</strong></span>
-                <span><small>类型</small><strong>{selected.category || "-"}</strong></span>
-              </div>
-              <dl className="card-detail-list">
-                <div><dt>特征</dt><dd>{selected.attributes || "-"}</dd></div>
-                <div><dt>产生能量</dt><dd>{selected.generatedEnergy?.join(" · ") || "-"}</dd></div>
-                <div><dt>效果</dt><dd>{selected.effect || "-"}</dd></div>
-                <div><dt>触发</dt><dd>{selected.trigger || "-"}</dd></div>
-              </dl>
-              <a className="official-source-button" href={selected.detailOfficialUrl} target="_blank" rel="noreferrer">在 UA 官方网站查看 ↗</a>
-            </div>
-          </section></GlassSurface>
-        </div>
-      )}
+      {selected && <CardDetail card={selected} onClose={closeDetail} />}
     </>
   );
 }

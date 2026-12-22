@@ -3,7 +3,7 @@ name: uptcg
 services:
   uptcg:
     container_name: uptcg-app
-    image: ${UPTCG_IMAGE:-uptcg-app:prod}
+    image: ${UPTCG_IMAGE:-ghcr.io/jibril2333/uptcg-app:latest}
     build:
       context: .
     init: true
@@ -25,8 +25,6 @@ services:
       homepage.href: "http://localhost:${UPTCG_PORT:-3002}"
       homepage.description: UNION ARENA 卡表、牌组与收藏管理
       homepage.showStats: "true"
-    healthcheck:
-      start_period: 2h
     restart: unless-stopped
     stop_grace_period: 20s
 

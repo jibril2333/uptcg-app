@@ -1,10 +1,13 @@
 "use client";
 
-import { useWorkTheme } from "../../components/WorkTheme";
+import { FilterBar, FilterSelect, FilterToggle } from "../../components/FilterBar";
 import { GlassSurface } from "../../components/GlassSurface";
+import { Icon } from "../../components/Icon";
+import { useWorkTheme } from "../../components/WorkTheme";
+import { smallCover } from "../../series-data";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { UaCard, UaWork } from "../../cards/CardCatalog";
-import { cardImageUrl, exportableCardImageUrl } from "../../card-image";
+import { cardImageUrl } from "../../card-image";
 import { loadDecks, storeDecks, type SavedDeck, type SavedDeckCard } from "../deck-storage";
 
 const DECK_COLORS = [
@@ -56,10 +59,11 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   const [deckId, setDeckId] = useState("");
   const [deckEntries, setDeckEntries] = useState<Record<string, SavedDeckCard>>({});
   const [notice, setNotice] = useState("");
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
   const cardCache = useRef(new Map<string, UaCard[]>());
 
   const activeWork = works.find((work) => work.code === activeWorkCode);
-  useWorkTheme(activeWork?.code, selectedColor);
+  useWorkTheme(activeWork?.code, selectedColor, hasStarted ? activeWork?.image : undefined);
   const allDatasets = useMemo(() => activeWork?.datasets ?? [], [activeWork]);
   const datasets = selectedColor
     ? allDatasets.filter((dataset) => !dataset.colors.length || dataset.colors.includes(selectedColor))
@@ -284,7 +288,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     setNotice("正在生成牌组图片…");
     const expanded = deckItems.flatMap((item) => Array.from({ length: item.count }, () => item.card));
     try {
-      const images = await Promise.all(expanded.map((card) => loadImage(exportableCardImageUrl(card))));
+      const images = await Promise.all(expanded.map((card) => loadImage(cardImageUrl(card))));
       const canvas = document.createElement("canvas");
       canvas.width = 1680;
       canvas.height = 1120;
@@ -331,152 +335,143 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
 
   if (!hasStarted) {
     return (
-      <section className="deck-setup">
-        <header className="deck-setup__hero">
-          <div>
-            <p>NEW DECK</p>
-            <h1>新建牌组</h1>
-            <span>先选择作品和颜色，再开始挑选卡牌</span>
-          </div>
-          <ol aria-label="新建牌组步骤">
-            <li className={activeWork ? "is-complete" : "is-current"}><b>1</b><span>选择作品</span></li>
-            <li className={activeWork && !selectedColor ? "is-current" : selectedColor ? "is-complete" : ""}><b>2</b><span>选择颜色</span></li>
-            <li><b>3</b><span>选择卡牌</span></li>
-          </ol>
-        </header>
-
-        <div className="deck-setup__content">
-          <section className="deck-setup-section">
-            <div className="deck-setup-section__heading"><div><span>STEP 01</span><h2>选择作品</h2></div><p>每个牌组只能使用同一部作品的卡牌</p></div>
-            <div className="deck-setup-work-grid">
+      <>
+        <header className="page-header"><h1>新建牌組</h1></header>
+        <div className="deck-setup">
+          <section aria-labelledby="deck-setup-work-title">
+            <h2 id="deck-setup-work-title">选择作品</h2>
+            <div className="series-picker">
               {works.map((work) => (
                 <button
-                  className={`deck-setup-work${work.code === activeWorkCode ? " is-selected" : ""}`}
+                  className={`series-choice${work.code === activeWorkCode ? " is-selected" : ""}`}
                   key={work.code}
                   type="button"
                   aria-pressed={work.code === activeWorkCode}
                   onClick={() => selectSetupWork(work.code)}
                 >
-                  <img src={work.image} alt="" loading="lazy" referrerPolicy="no-referrer" />
-                  <span className="deck-setup-work__shade" />
-                  <span className="deck-setup-work__meta"><strong>{work.name}</strong><small>{work.code} · {work.datasets.reduce((total, dataset) => total + dataset.cardCount, 0)} 张</small></span>
-                  <span className="deck-setup-work__check">✓</span>
+                  <span className="series-choice__art"><img src={smallCover(work.image)} alt="" loading="lazy" /><i><Icon name="check" /></i></span>
+                  <strong>{work.name}</strong>
+                  <small>{work.datasets.reduce((total, dataset) => total + dataset.cardCount, 0)} 张</small>
                 </button>
               ))}
             </div>
           </section>
+        </div>
+        <GlassSurface><footer className="setup-bar">
+          <strong>{activeWork ? activeWork.name : "选择作品"}</strong>
+          <div className="color-choices" role="group" aria-label="选择颜色">
+            {DECK_COLORS.map((color) => (
+              <button
+                className={color.code === selectedColor ? "is-selected" : undefined}
+                style={{ "--deck-color": color.hex } as CSSProperties}
+                key={color.code}
+                type="button"
+                disabled={!availableColors.some((item) => item.code === color.code)}
+                aria-pressed={color.code === selectedColor}
+                aria-label={color.label}
+                title={color.label}
+                onClick={() => setSelectedColor(color.code)}
+              />
+            ))}
+          </div>
+          <button className="button button--prominent" type="button" disabled={!activeWork || !selectedColor} onClick={startBuilding}>选择卡牌<Icon name="forward" /></button>
+        </footer></GlassSurface>
+      </>
+    );
+  }
 
-          <section className={`deck-setup-section deck-setup-colors${activeWork ? " is-ready" : ""}`}>
-            <div className="deck-setup-section__heading"><div><span>STEP 02</span><h2>选择颜色</h2></div><p>{activeWork ? `选择「${activeWork.name}」牌组的颜色` : "请先在上方选择作品"}</p></div>
-            <div className="deck-color-grid">
-              {DECK_COLORS.map((color) => {
-                const isAvailable = availableColors.some((item) => item.code === color.code);
+  const isFiltered = Boolean(query) || category !== "all" || rarity !== "all" || parallelOnly;
+
+  return (
+    <div className="builder">
+      <section className="builder__main">
+        <header className="page-header">
+          <h1>{activeWork?.name}</h1>
+          <button className="button" type="button" onClick={returnToSetup}>
+            <i className="color-dot" style={{ "--deck-color": DECK_COLORS.find((color) => color.code === selectedColor)?.hex } as CSSProperties} />更改作品 / 颜色
+          </button>
+        </header>
+
+        <div className="glass-bar">
+          <GlassSurface><div className="segmented">
+            <div role="tablist" aria-label="卡牌产品">
+              {datasets.map((dataset) => {
+                const isActive = dataset.productKey === activeDataset?.productKey;
                 return (
-                  <button
-                    className={color.code === selectedColor ? "is-selected" : ""}
-                    style={{ "--deck-color": color.hex } as CSSProperties}
-                    key={color.code}
-                    type="button"
-                    disabled={!activeWork || !isAvailable}
-                    aria-pressed={color.code === selectedColor}
-                    onClick={() => setSelectedColor(color.code)}
-                  >
-                    <i /><span><strong>{color.label}</strong><small>{isAvailable && activeWork ? "可用于这个作品" : "这个作品暂无此颜色"}</small></span><b>✓</b>
+                  <button className={isActive ? "is-active" : undefined} key={dataset.productKey} title={dataset.productName} type="button" role="tab" aria-selected={isActive} onClick={() => selectProduct(dataset.productKey)}>
+                    {dataset.setCode}<small>{dataset.cardCount}</small>
                   </button>
                 );
               })}
             </div>
-          </section>
+          </div></GlassSurface>
+          <FilterBar query={query} setQuery={setQuery} placeholder="卡名、编号或效果" isFiltered={isFiltered} onReset={resetFilters}>
+            <FilterSelect label="卡牌类型" allLabel="全部类型" options={categoryOptions} value={category} onChange={setCategory} />
+            <FilterSelect label="稀有度" allLabel="全部稀有度" options={rarityOptions} value={rarity} onChange={setRarity} />
+            <FilterToggle checked={parallelOnly} onChange={setParallelOnly}>平行卡</FilterToggle>
+          </FilterBar>
+        </div>
 
-          <GlassSurface><footer className="deck-setup-footer">
-            <div>
-              <span>当前选择</span>
-              <strong>{activeWork ? activeWork.name : "尚未选择作品"}{selectedColor ? ` · ${colorLabel(selectedColor)}` : ""}</strong>
-            </div>
-            <button type="button" disabled={!activeWork || !selectedColor} onClick={startBuilding}>开始选择卡牌 <span>→</span></button>
-          </footer></GlassSurface>
+        <div className="card-area">
+          {isLoading ? (
+            <div className="placeholder" role="status"><span className="spinner" /><p>正在读取卡牌资料</p></div>
+          ) : loadError ? (
+            <div className="placeholder"><h2>卡牌资料读取失败</h2><p>{loadError}</p></div>
+          ) : (
+            <>
+              <p className="result-line">{activeDataset?.setCode} · <strong>{filteredCards.length}</strong> / {cards.length} 张</p>
+              {filteredCards.length ? (
+                <div className="card-grid">
+                  {filteredCards.map((card) => {
+                    const quantity = deckEntries[card.image]?.count || 0;
+                    return (
+                      <button className="card" key={card.image} type="button" onClick={() => addCard(card)} aria-label={`加入 ${card.name}`}>
+                        <span className="card__image">
+                          <img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} loading="lazy" />
+                          {quantity > 0 && <span className="card__badge card__badge--count">×{quantity}</span>}
+                          <span className="card__add"><Icon name="plus" /></span>
+                        </span>
+                        <strong>{card.name}</strong>
+                        <small>{card.cardNo} · {card.rarity}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="placeholder"><h2>暂无符合条件的卡牌</h2></div>
+              )}
+            </>
+          )}
         </div>
       </section>
-    );
-  }
 
-  return (
-    <div className="deck-builder-layout">
-      <section className="deck-builder-main">
-        <header className="deck-builder-header" style={{ "--deck-series-cover": `url(${activeWork?.image})` } as CSSProperties}>
-          <div>
-            <p>DECK BUILDER</p>
-            <h1>{activeWork?.name}</h1>
-            <span>{colorLabel(selectedColor)} · {activeDataset?.productName}</span>
+      <GlassSurface><aside className="deck-editor" aria-label="牌组编辑器" data-open={isEditorOpen || undefined}>
+        <button className="deck-editor__handle" type="button" aria-expanded={isEditorOpen} aria-controls="deck-editor-body" onClick={() => setIsEditorOpen((value) => !value)}>
+          <span>{deckName}</span><strong>{totalCount} / 50 张</strong><Icon name="up" />
+        </button>
+        <div className="deck-editor__scroll" id="deck-editor-body">
+          <input className="deck-name" aria-label="牌组名称" value={deckName} maxLength={40} onChange={(event) => setDeckName(event.target.value)} />
+          <div className="deck-count"><strong>{totalCount}</strong><span>/ 50 张</span></div>
+          <div className="deck-progress"><i style={{ width: `${Math.min(totalCount / 50, 1) * 100}%` }} /></div>
+          <div className="deck-facts"><span>AP <strong>{apCount}</strong></span><span>触发 <strong>{triggerCount}</strong></span><span>种类 <strong>{deckItems.length}</strong></span></div>
+          <div className="energy-curve" role="img" aria-label="能量曲线">
+            {energyCurve.map((value, index) => <span key={index}><strong>{value}</strong><i style={{ height: `${Math.max((value / maxCurve) * 42, value ? 5 : 2)}px` }} /><small>{index === 5 ? "5+" : index}</small></span>)}
           </div>
-          <button className="deck-builder-change-setup" type="button" onClick={returnToSetup}><i style={{ "--deck-color": DECK_COLORS.find((color) => color.code === selectedColor)?.hex } as CSSProperties} />更改作品 / 颜色</button>
-        </header>
-
-        <GlassSurface><div className="deck-builder-controls">
-          <div className="deck-builder-product-tabs">
-            {datasets.map((dataset) => (
-              <GlassSurface key={dataset.productKey} active={dataset.productKey === activeDataset?.productKey}>
-              <button className={dataset.productKey === activeDataset?.productKey ? "is-active" : ""} type="button" onClick={() => selectProduct(dataset.productKey)}>
-                <strong>{dataset.setCode}</strong><span>{dataset.cardCount} 张</span>
-              </button>
-              </GlassSurface>
-            ))}
-          </div>
-          <div className="deck-builder-filters">
-            <label className="deck-builder-search"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索卡名、编号或效果…" /></label>
-            <select aria-label="卡牌类型" value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">全部类型</option>{categoryOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select>
-            <select aria-label="稀有度" value={rarity} onChange={(event) => setRarity(event.target.value)}><option value="all">全部稀有度</option>{rarityOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select>
-            <label className="deck-builder-parallel"><input type="checkbox" checked={parallelOnly} onChange={(event) => setParallelOnly(event.target.checked)} />平行卡</label>
-          </div>
-          <div className="deck-builder-results"><p>显示 <strong>{filteredCards.length}</strong> / {cards.length} 张 {colorLabel(selectedColor)}卡牌 · 点击卡牌加入牌组</p>{(query || category !== "all" || rarity !== "all" || parallelOnly) && <button type="button" onClick={resetFilters}>清除筛选</button>}</div>
-        </div></GlassSurface>
-
-        {isLoading ? (
-          <div className="card-loading" role="status"><span /><p>正在读取 {activeDataset?.setCode} 卡牌资料…</p></div>
-        ) : loadError ? (
-          <div className="card-empty"><span>!</span><h2>读取失败</h2><p>{loadError}</p></div>
-        ) : (
-          <div className="builder-card-grid">
-            {filteredCards.map((card) => {
-              const quantity = deckEntries[card.image]?.count || 0;
-              return (
-                <button className="builder-card" data-color={cardColor(card)} key={card.image} type="button" onClick={() => addCard(card)} aria-label={`加入 ${card.name}`}>
-                  <span className="builder-card__image"><img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} loading="lazy" referrerPolicy="no-referrer" /><span className="builder-card__add">＋</span>{quantity > 0 && <span className="builder-card__quantity">×{quantity}</span>}</span>
-                  <span className="builder-card__meta"><strong>{card.name}</strong><small>{card.cardNo} · {card.rarity}</small></span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <aside className="deck-editor" aria-label="牌组编辑器">
-        <header><div><strong>牌組編輯器</strong><span>{activeWork?.name} · {colorLabel(selectedColor)}</span></div><a href="/decks" aria-label="关闭编辑器">×</a></header>
-        <div className="deck-editor__scroll">
-          <section className="deck-summary-card">
-            <label><span>牌组名称</span><input value={deckName} maxLength={40} onChange={(event) => setDeckName(event.target.value)} /></label>
-            <div className="deck-count"><strong>{totalCount}</strong><span>/ 50</span><div><i style={{ width: `${Math.min(totalCount / 50, 1) * 100}%` }} /></div></div>
-            <div className="deck-badges"><span>{colorLabel(selectedColor)}</span><span>AP {apCount}</span><span>触发 {triggerCount}</span><span>{deckItems.length} 种卡</span></div>
-            <div className="energy-curve" aria-label="能量曲线">
-              {energyCurve.map((value, index) => <span key={index}><i style={{ height: `${Math.max((value / maxCurve) * 42, value ? 5 : 1)}px` }} /><strong>{value}</strong><small>{index === 5 ? "5+" : index}</small></span>)}
-            </div>
-          </section>
-
-          <div className="deck-editor__list-heading"><strong>牌组内容</strong><span>{totalCount ? "点击卡牌减少数量" : "从左侧选择卡牌"}</span></div>
           {deckItems.length ? (
-            <div className="deck-editor-card-grid">
-              {deckItems.map((item) => <button key={item.card.image} type="button" onClick={() => removeCard(item.card.image)} aria-label={`移除一张 ${item.card.name}`}><img src={cardImageUrl(item.card)} alt="" referrerPolicy="no-referrer" /><span>×{item.count}</span></button>)}
+            <div className="deck-list">
+              {deckItems.map((item) => <button key={item.card.image} type="button" onClick={() => removeCard(item.card.image)} aria-label={`移除一张 ${item.card.name}`}><img src={cardImageUrl(item.card)} alt="" /><span>×{item.count}</span></button>)}
             </div>
           ) : (
-            <div className="deck-editor-empty"><span>♧</span><p>牌组还是空的</p><small>点击左侧卡牌加入牌组</small></div>
+            <div className="placeholder placeholder--small"><p>暂无卡牌</p></div>
           )}
         </div>
         <div className="deck-editor__actions">
           {notice && <p role="status">{notice}</p>}
-          <button className="deck-save-button" type="button" onClick={saveDeck}>▣ 保存牌組</button>
-          <div><button type="button" onClick={exportDeck}>⇩ 导出图片</button><button type="button" onClick={() => { setDeckEntries({}); setNotice("牌组已清空。"); }}>⌫ 清空</button></div>
+          <button className="button" type="button" onClick={() => { setDeckEntries({}); setNotice("牌组已清空。"); }}>清空</button>
+          <button className="button" type="button" onClick={exportDeck}>导出图片</button>
+          <button className="button button--prominent" type="button" onClick={saveDeck}>保存</button>
         </div>
-      </aside>
+      </aside></GlassSurface>
     </div>
   );
 }

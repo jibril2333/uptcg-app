@@ -18,18 +18,18 @@ RUN npm run build
 
 FROM node:24-alpine AS runtime
 
-ARG UPTCG_GIT_SHA=development
+ARG GIT_SHA=development
 
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV UPTCG_DB_PATH=/data/uptcg.sqlite
 ENV UPTCG_CARD_DATA_DIR=/data/card-data
 ENV UPTCG_CARD_ASSET_DIR=/data/card-assets
-ENV UPTCG_GIT_SHA=${UPTCG_GIT_SHA}
+ENV UPTCG_GIT_SHA=${GIT_SHA}
 WORKDIR /app
 
 LABEL org.opencontainers.image.source="https://github.com/jibril2333/uptcg-app"
-LABEL org.opencontainers.image.revision=${UPTCG_GIT_SHA}
+LABEL org.opencontainers.image.revision=${GIT_SHA}
 
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node scripts/card-update-manager.mjs ./scripts/card-update-manager.mjs
@@ -44,7 +44,8 @@ USER node
 VOLUME ["/data"]
 
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+# The first start downloads the whole official card list before it listens.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30m --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["node", "scripts/start-container.mjs"]

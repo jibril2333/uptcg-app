@@ -19,8 +19,7 @@
 - Environment variables：无
 - Secrets：无；不要提供 Cloudflare、GitHub、数据库或生产密钥
 
-Cloud task 只使用 GitHub 中已提交的代码。不要向环境提供宿主机的
-`/Users/rei/Library/Application Support/UPTCG/data`，也不要运行生产
+Cloud task 只使用 GitHub 中已提交的代码。不要向环境提供生产数据，也不要运行生产
 卡牌同步。
 
 ## Linear
@@ -66,9 +65,8 @@ Delegate → Codex
 `continue-on-error`，强制门禁是包含生产构建的 `npm test`。清理既有 lint
 基线后，应删除 `continue-on-error`，把 lint 升级为强制门禁。
 
-现有 `.github/workflows/deploy.yml` 仍只在 `main` push 或人工触发时使用
-本机 `uptcg` runner。Codex Cloud 不会部署，但人工合并到 `main` 会触发
-生产部署，因此合并即代表批准部署。
+合并到 `main` 会触发 `.github/workflows/image.yml`：构建镜像并发布到 NAS。
+Codex Cloud 不会部署，因此合并前需要人工审核。
 
 ## 首次验收
 

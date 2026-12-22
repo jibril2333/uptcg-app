@@ -103,39 +103,36 @@ export function NtfySettingsPanel() {
 
   const tokenIsStored = settings?.hasToken && !clearToken;
 
+  const isError = ["失败", "无法", "HTTP"].some((word) => notice.includes(word));
+
   return (
-    <section className="settings-section" aria-labelledby="settings-ntfy-title">
-      <div className="settings-section__heading">
-        <div><p>NOTIFICATIONS</p><h2 id="settings-ntfy-title">ntfy 通知</h2></div>
-        <span className={`settings-update-status${enabled ? " is-on" : ""}`}>{enabled ? "已启用" : "未启用"}</span>
-      </div>
-      <form className="settings-ntfy-panel" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <label>
+    <section aria-labelledby="settings-ntfy-title">
+      <header><h2 id="settings-ntfy-title">ntfy 通知</h2></header>
+      <form className="group" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        <div className="row">
+          <span id="ntfy-enabled-label">通知</span>
+          <button className="switch" type="button" role="switch" aria-labelledby="ntfy-enabled-label" aria-checked={enabled} disabled={!settings || Boolean(busyAction)} onClick={() => setEnabled((value) => !value)}><i /></button>
+        </div>
+        <label className="row">
           <span>服务器</span>
           <input type="url" inputMode="url" required value={serverUrl} onChange={(event) => setServerUrl(event.target.value)} placeholder="https://ntfy.sh" />
         </label>
-        <label>
+        <label className="row">
           <span>Topic</span>
           <input required={enabled} value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="uptcg-alerts" />
         </label>
-        <label>
-          <span>访问令牌{tokenIsStored && <button type="button" onClick={() => setClearToken(true)}>清除</button>}</span>
-          <input type="password" autoComplete="new-password" value={token} onChange={(event) => { setToken(event.target.value); setClearToken(false); }} placeholder={tokenIsStored ? "已保存，留空不修改" : "可选"} />
-        </label>
-        <div className="settings-ntfy-actions">
-          <button className={`settings-switch${enabled ? " is-on" : ""}`} type="button" role="switch" aria-checked={enabled} disabled={!settings || Boolean(busyAction)} onClick={() => setEnabled((value) => !value)}>
-            <span aria-hidden="true" />通知 · {enabled ? "开" : "关"}
-          </button>
-          <button type="button" disabled={!settings || !topic.trim() || Boolean(busyAction)} onClick={() => void testNotification()}>{busyAction === "test" ? "发送中…" : "测试"}</button>
-          <button className="settings-primary-button" type="submit" disabled={!settings || Boolean(busyAction)}>{busyAction === "save" ? "保存中…" : "保存"}</button>
+        <div className="row">
+          <label htmlFor="ntfy-token">访问令牌</label>
+          <input id="ntfy-token" type="password" autoComplete="new-password" value={token} onChange={(event) => { setToken(event.target.value); setClearToken(false); }} placeholder={tokenIsStored ? "已保存，留空不修改" : "可选"} />
+          {tokenIsStored && <button className="text-button" type="button" onClick={() => setClearToken(true)}>清除</button>}
+        </div>
+        <div className="row">
+          <span>上次发送<small>{settings?.lastSentAt ? displayDate(settings.lastSentAt) : "—"}</small></span>
+          <button className="button" type="button" disabled={!settings || !topic.trim() || Boolean(busyAction)} onClick={() => void testNotification()}>{busyAction === "test" ? "发送中" : "测试"}</button>
+          <button className="button button--prominent" type="submit" disabled={!settings || Boolean(busyAction)}>{busyAction === "save" ? "保存中" : "保存"}</button>
         </div>
       </form>
-      <div className="settings-update-meta">
-        <span>{settings?.lastSentAt ? `上次发送 ${displayDate(settings.lastSentAt)}` : "更新成功或失败时通知"}</span>
-        {notice
-          ? <span className={notice.includes("失败") || notice.includes("无法") || notice.includes("HTTP") ? "is-error" : ""}>{notice}</span>
-          : settings?.lastError && <span className="is-error">{settings.lastError}</span>}
-      </div>
+      {(notice || settings?.lastError) && <p className={`notice${isError || (!notice && settings?.lastError) ? " is-error" : ""}`} role="status">{notice || settings?.lastError}</p>}
     </section>
   );
 }

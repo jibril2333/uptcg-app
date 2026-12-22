@@ -11,12 +11,14 @@
 
 ## Data and deployment safety
 
-- Production deploys only through `.github/workflows/deploy.yml` after an
-  owner-approved push to `main`, or through its manual dispatch.
-- Never add `pull_request` or `pull_request_target` triggers to a workflow that
-  runs on the self-hosted runner labeled `uptcg`.
+- Production runs on the owner's NAS. A push to `main` runs
+  `.github/workflows/image.yml`, which publishes the image to GHCR and asks the
+  NAS to pull it. Pushing to `main` is therefore a release; do it only when the
+  owner asks. Never build or start production by hand.
+- Workflows run on GitHub-hosted runners only.
 - Never read, copy, delete, reset, migrate, or otherwise modify production data
-  under `/Users/rei/Library/Application Support/UPTCG/data`.
+  on the NAS, or its backup under
+  `/Users/rei/Library/Application Support/UPTCG/data`.
 - Do not run `npm run sync:all` or production card-data synchronization in a
   Codex task unless the issue explicitly targets the sync pipeline and the run
   uses disposable test directories.

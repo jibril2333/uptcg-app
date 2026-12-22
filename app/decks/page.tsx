@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { SiteNavigation } from "../components/SiteNavigation";
 import { DeckLibrary } from "./DeckLibrary";
 
 export const metadata: Metadata = {
@@ -9,11 +8,8 @@ export const metadata: Metadata = {
 
 export default function DecksPage() {
   return (
-    <div className="site-shell">
-      <SiteNavigation active="decks" />
-      <main className="main-content deck-library-page">
-        <DeckLibrary />
-      </main>
-    </div>
+    <main className="main">
+      <DeckLibrary />
+    </main>
   );
 }

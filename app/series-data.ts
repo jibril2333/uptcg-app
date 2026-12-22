@@ -60,6 +60,11 @@ export const series: SeriesItem[] = [
   { code: "CGH", name: "Code Geass (魯路修)", ext: "png" },
   { code: "HTR", name: "獵人", ext: "png" },
   { code: "JJK", name: "咒術迴戰", ext: "png" },
-  { code: "IMC", name: "偶像大師 灰姑娘女孩", ext: "png" },
+  { code: "IMC", name: "偶像大師 灰姑娘女孩", ext: "png", image: "/assets/union-arena.png" },
   { code: "UNI", name: "UNION ARENA 通用卡", ext: "png", image: "/assets/union-arena.png" },
 ];
+
+/** Bundled covers have a small version; covers from the official site do not. */
+export function smallCover(image: string) {
+  return image.replace(/^\/assets\/series\/([A-Z0-9]+)\.(jpg|png)$/, "/assets/series/small/$1.webp");
+}

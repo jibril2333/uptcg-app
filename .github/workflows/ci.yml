@@ -13,8 +13,6 @@ concurrency:
 
 jobs:
   test:
-    # Pull request code must run only on a GitHub-hosted runner. Never change
-    # this job to use the repository's self-hosted `uptcg` runner.
     runs-on: ubuntu-latest
     timeout-minutes: 20
 

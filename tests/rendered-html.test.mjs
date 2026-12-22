@@ -103,10 +103,10 @@ test("server-renders the UPTCG homepage without the banner carousel", async () =
 
   const html = await response.text();
   assert.match(html, /<title>UPTCG｜Union Arena 中文組牌工具<\/title>/i);
-  assert.match(html, /我的置顶/);
+  assert.match(html, /我的置頂/);
   assert.match(html, /所有系列/);
-  assert.match(html, /共 <!-- -->57<!-- --> 个作品/);
-  assert.match(html, /添加到我的置顶/);
+  assert.match(html, /57<!-- --> 個/);
+  assert.match(html, /置顶 無職轉生/);
   assert.match(html, /href="\/cards\?series=MST"/);
   assert.match(html, /href="\/cards\?series=EVA"/);
   assert.match(html, /href="\/cards\?series=NEW"/);
@@ -114,13 +114,13 @@ test("server-renders the UPTCG homepage without the banner carousel", async () =
   assert.match(html, /href="\/collection"/);
   assert.match(html, /href="\/rules"/);
   assert.match(html, /href="\/settings"/);
-  assert.match(html, /CARD DATABASE/);
+  assert.match(html, /296<small>張<\/small>/);
   assert.match(html, /class="work-theme-root"/);
-  assert.match(html, /data-liquid-glass="true"/);
+  assert.match(html, /data-liquid-glass="regular"/);
   assert.match(html, /class="liquid-material" aria-hidden="true"/);
   assert.match(html, /class="liquid-material__backdrop"/);
   assert.match(html, /class="liquid-material__rim"/);
-  assert.match(html, /進入官方卡表/);
+  assert.match(html, /aria-current="page"/);
   assert.match(html, /我的收集/);
   assert.match(html, /規則與禁卡/);
   assert.match(html, /設定/);
@@ -156,16 +156,14 @@ test("server-renders the locally cached official card catalog", async () => {
 
   const html = await response.text();
   assert.match(html, /系列卡表/);
-  assert.match(html, /先选择作品/);
   assert.match(html, /新世紀福音戰士/);
   assert.match(html, /無職轉生/);
-  assert.match(html, /目前收录/);
   assert.match(html, /<strong>3<\/strong> 个作品/);
   assert.match(html, /<strong>296<\/strong> 张卡牌/);
-  assert.match(html, /3<!-- --> 个产品 · <!-- -->173<!-- --> 张卡牌/);
-  assert.match(html, /2<!-- --> 个产品 · <!-- -->122<!-- --> 张卡牌/);
-  assert.match(html, /\/assets\/series\/EVA\.jpg/);
-  assert.match(html, /https:\/\/www\.unionarena-tcg\.com\/jp\/images\/cardlist\/card\/UA60BT_NEW-1-001\.png/);
+  assert.match(html, /3 个产品 · 173 张/);
+  assert.match(html, /2 个产品 · 122 张/);
+  assert.match(html, /\/assets\/series\/small\/EVA\.webp/);
+  assert.match(html, /src="\/api\/card-image\?url=https%3A%2F%2Fwww\.unionarena-tcg\.com%2Fjp%2Fimages%2Fcardlist%2Fcard%2FUA60BT_NEW-1-001\.png"/);
   assert.match(html, /新規作品タイトル/);
   assert.match(html, /UNION ARENA 官方卡表/);
 });
@@ -176,22 +174,22 @@ test("server-renders the official rules and current restriction table", async ()
 
   const html = await response.text();
   assert.match(html, /<title>規則與禁卡表｜UPTCG<\/title>/);
-  assert.match(html, /牌组构筑规则/);
-  assert.match(html, /主牌组张数/);
-  assert.match(html, /现行禁限卡表/);
+  assert.match(html, /牌组构筑/);
+  assert.match(html, /主牌组/);
+  assert.match(html, /禁限卡表/);
   assert.match(html, /EVA-1-051/);
   assert.match(html, /EVA-1-004/);
   assert.match(html, /CGH-1-083/);
   assert.match(html, /CGD-1-070/);
-  assert.match(html, /限制 2 张/);
+  assert.match(html, /限制 (?:<!-- -->)?2(?:<!-- -->)? 张/);
   assert.match(html, /SAO-2-029/);
   assert.match(html, /2026\.04\.01/);
-  assert.match(html, /核对官方原文/);
-  assert.match(html, /https:\/\/www\.unionarena-tcg\.com\/jp\/images\/cardlist\/card\/UA44BT_EVA-1-051\.png/);
+  assert.match(html, /禁限卡公告/);
+  assert.match(html, /src="\/api\/card-image\?url=https%3A%2F%2Fwww\.unionarena-tcg\.com%2Fjp%2Fimages%2Fcardlist%2Fcard%2FUA44BT_EVA-1-051\.png"/);
   assert.doesNotMatch(html, /src="\/cards\/ua44bt\/UA44BT_EVA-1-051\.png"/);
 });
 
-test("deck export image proxy only streams official card images without caching", async (t) => {
+test("card image proxy streams official images and lets browsers keep them", async (t) => {
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });
   globalThis.fetch = async (input) => {
@@ -207,12 +205,12 @@ test("deck export image proxy only streams official card images without caching"
   const source = encodeURIComponent("https://www.unionarena-tcg.com/jp/images/cardlist/card/UA44BT_EVA-1-051.png");
   const response = await render(`/api/card-image?url=${source}`);
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.match(response.headers.get("cache-control"), /^public, max-age=\d+$/);
   assert.equal(response.headers.get("content-type"), "image/png");
   assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [137, 80, 78, 71]);
 });
 
-test("deck export image proxy rejects non-official URLs", async () => {
+test("card image proxy rejects non-official URLs", async () => {
   const source = encodeURIComponent("https://example.com/card.png");
   const response = await render(`/api/card-image?url=${source}`);
   assert.equal(response.status, 400);
@@ -224,10 +222,9 @@ test("server-renders the local deck library", async () => {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<title>我的牌組｜UPTCG<\/title>/);
-  assert.match(html, /我的牌組庫/);
+  assert.match(html, /<h1>我的牌組<\/h1>/);
   assert.match(html, /新建牌組/);
   assert.match(html, /href="\/decks\/new"/);
-  assert.match(html, /牌组保存在这台 Mac 的数据库中/);
 });
 
 test("server-renders the local card collection tracker", async () => {
@@ -235,16 +232,11 @@ test("server-renders the local card collection tracker", async () => {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<title>我的收集｜UPTCG<\/title>/);
-  assert.match(html, /MY UNION ARENA COLLECTION/);
-  assert.match(html, /记录你已经拥有的卡牌和数量/);
-  assert.match(html, /资料保存在这台 Mac 的数据库中/);
-  assert.match(html, /SELECT A SERIES/);
-  assert.match(html, /先选择作品/);
-  assert.match(html, /目前收录 <!-- -->3<!-- --> 个作品/);
+  assert.match(html, /<h1>我的收集<\/h1>/);
   assert.match(html, /新世紀福音戰士/);
   assert.match(html, /無職轉生/);
   assert.match(html, /新規作品タイトル/);
-  assert.match(html, /已拥有 <!-- -->0<!-- --> 种 · <!-- -->0<!-- --> 张/);
+  assert.match(html, /0 种 · 0 张/);
   assert.match(html, /href="\/collection"/);
   assert.doesNotMatch(html, /只看已拥有/);
   assert.doesNotMatch(html, /aria-label="卡牌产品"/);
@@ -255,15 +247,12 @@ test("server-renders personal settings and backup controls", async () => {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<title>設定｜UPTCG<\/title>/);
-  assert.match(html, /SETTINGS/);
   assert.match(html, /数据概览/);
   assert.match(html, /导出备份/);
   assert.match(html, /恢复备份/);
-  assert.match(html, /合并导入，不清空现有资料/);
   assert.match(html, /卡牌数据/);
-  assert.match(html, /立即检查更新/);
+  assert.match(html, /检查更新/);
   assert.match(html, /自动更新/);
-  assert.match(html, /自动更新计划/);
   assert.match(html, /自动更新频率/);
   assert.match(html, /每 6 小时/);
   assert.match(html, /每 12 小时/);
@@ -271,16 +260,12 @@ test("server-renders personal settings and backup controls", async () => {
   assert.match(html, /每 2 天/);
   assert.match(html, /每周/);
   assert.match(html, /自动更新时间（日本时间）/);
-  assert.match(html, /JST/);
-  assert.match(html, /新作品与新分类会自动收录/);
   assert.match(html, /ntfy 通知/);
   assert.match(html, /服务器/);
   assert.match(html, /Topic/);
   assert.match(html, /访问令牌/);
-  assert.match(html, /通知 ·/);
   assert.match(html, /测试/);
-  assert.match(html, /3<!-- --> 个作品 · <!-- -->6<!-- --> 个分类/);
-  assert.match(html, /296<!-- --> <small>张<\/small>/);
+  assert.match(html, /3<!-- --> 个作品 · <!-- -->6<!-- --> 个产品 · <!-- -->296<!-- --> 张/);
   assert.doesNotMatch(html, /卡表与运行环境|Docker · SQLite|Cloudflare Tunnel|持久化储存/);
   assert.doesNotMatch(html, /管理这台 Mac 上的个人资料备份/);
 });
@@ -290,15 +275,11 @@ test("server-renders the work and color setup before the deck editor", async () 
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<title>新建牌組｜UPTCG<\/title>/);
-  assert.match(html, /NEW DECK/);
-  assert.match(html, /先选择作品和颜色，再开始挑选卡牌/);
-  assert.match(html, /STEP 01/);
   assert.match(html, /选择作品/);
-  assert.match(html, /STEP 02/);
   assert.match(html, /选择颜色/);
   assert.match(html, /红色/);
   assert.match(html, /蓝色/);
-  assert.match(html, /开始选择卡牌/);
+  assert.match(html, /选择卡牌/);
   assert.match(html, /無職轉生/);
   assert.match(html, /新世紀福音戰士/);
   assert.match(html, /新規作品タイトル/);

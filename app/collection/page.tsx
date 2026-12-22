@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { buildWorks } from "../card-data";
-import { SiteNavigation } from "../components/SiteNavigation";
 import { CollectionCatalog } from "./CollectionCatalog";
 
 export const metadata: Metadata = {
@@ -10,11 +9,8 @@ export const metadata: Metadata = {
 
 export default function CollectionPage() {
   return (
-    <div className="site-shell">
-      <SiteNavigation active="collection" />
-      <main className="main-content collection-page">
-        <CollectionCatalog works={buildWorks()} />
-      </main>
-    </div>
+    <main className="main">
+      <CollectionCatalog works={buildWorks()} />
+    </main>
   );
 }

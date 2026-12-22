@@ -1,4 +1,4 @@
-import { officialCardImageUrl } from "../card-image";
+import { officialCardImage } from "../card-image";
 
 export type RestrictedCard = {
   effectiveDate: string;
@@ -18,7 +18,7 @@ export const restrictedCards: RestrictedCard[] = [
   {
     effectiveDate: restrictionEffectiveDate,
     fullCardNo: "UA44BT/EVA-1-051",
-    image: officialCardImageUrl("UA44BT_EVA-1-051.png"),
+    image: officialCardImage("UA44BT_EVA-1-051.png"),
     limit: 1,
     name: "式波・アスカ・ラングレー",
     seriesCode: "EVA",
@@ -28,7 +28,7 @@ export const restrictedCards: RestrictedCard[] = [
   {
     effectiveDate: restrictionEffectiveDate,
     fullCardNo: "UA44BT/EVA-1-063",
-    image: officialCardImageUrl("UA44BT_EVA-1-063.png"),
+    image: officialCardImage("UA44BT_EVA-1-063.png"),
     limit: 1,
     name: "ガイウスの槍",
     seriesCode: "EVA",
@@ -38,7 +38,7 @@ export const restrictedCards: RestrictedCard[] = [
   {
     effectiveDate: restrictionEffectiveDate,
     fullCardNo: "UA44BT/EVA-1-004",
-    image: officialCardImageUrl("UA44BT_EVA-1-004.png"),
+    image: officialCardImage("UA44BT_EVA-1-004.png"),
     limit: 1,
     name: "綾波 レイ",
     seriesCode: "EVA",
@@ -48,7 +48,7 @@ export const restrictedCards: RestrictedCard[] = [
   {
     effectiveDate: restrictionEffectiveDate,
     fullCardNo: "UA01BT/CGH-1-083",
-    image: officialCardImageUrl("UA01BT_CGH-1-083.png"),
+    image: officialCardImage("UA01BT_CGH-1-083.png"),
     limit: 1,
     name: "ナナリー・ランペルージ",
     seriesCode: "CGH",
@@ -58,7 +58,7 @@ export const restrictedCards: RestrictedCard[] = [
   {
     effectiveDate: restrictionEffectiveDate,
     fullCardNo: "UA34BT/CGD-1-070",
-    image: officialCardImageUrl("UA34BT_CGD-1-070.png"),
+    image: officialCardImage("UA34BT_CGD-1-070.png"),
     limit: 1,
     name: "ファウルバウト",
     seriesCode: "CGD",
@@ -68,7 +68,7 @@ export const restrictedCards: RestrictedCard[] = [
   {
     effectiveDate: restrictionEffectiveDate,
     fullCardNo: "UA44BT/EVA-1-041",
-    image: officialCardImageUrl("UA44BT_EVA-1-041.png"),
+    image: officialCardImage("UA44BT_EVA-1-041.png"),
     limit: 2,
     name: "エヴァンゲリオン改2号機",
     seriesCode: "EVA",

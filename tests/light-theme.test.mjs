@@ -2,24 +2,46 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-test("shared CSS declares light controls and readable foreground tokens", async () => {
-  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(css, /--bg: #eff5fc/);
-  assert.match(css, /--text: #20334b/);
-  assert.match(css, /--muted: #53657a/);
+const read = (name) => readFile(new URL(`../app/${name}`, import.meta.url), "utf8");
+
+function luminance(hex) {
+  const [r, g, b] = hex.match(/[\da-f]{2}/gi).map((value) => Number.parseInt(value, 16) / 255)
+    .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+test("shared CSS declares a light scheme with readable text", async () => {
+  const css = await read("globals.css");
   assert.match(css, /color-scheme: light/);
   assert.doesNotMatch(css, /color-scheme: dark/);
-  for (const color of ["#f3a420", "#ffb52c", "#e3a32e", "#ff7818"]) {
-    assert.ok(!css.includes(color), `legacy decoration ${color}`);
+  const token = (name) => css.match(new RegExp(`--${name}: (#[\\da-f]{6})`, "i"))[1];
+  for (const name of ["text", "muted"]) {
+    const contrast = (luminance(token("bg")) + 0.05) / (luminance(token(name)) + 0.05);
+    assert.ok(contrast >= 4.5, `--${name} contrast is ${contrast.toFixed(2)}`);
   }
 });
 
-test("light glass preserves optical and accessibility fallbacks", async () => {
-  const css = await readFile(new URL("../app/liquid-glass.css", import.meta.url), "utf8");
-  assert.match(css, /backdrop-filter: var\(--glass-refraction\)/);
+test("glass has a blur where refraction is unavailable, and solid accessible surfaces", async () => {
+  const css = await read("liquid-glass.css");
+  assert.match(css, /-webkit-backdrop-filter: blur\(var\(--glass-frost\)\)/);
+  assert.match(css, /backdrop-filter: var\(--glass-refraction, blur\(var\(--glass-frost\)\)\)/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /prefers-reduced-transparency: reduce/);
+  assert.match(css, /prefers-contrast: more/);
   assert.match(css, /forced-colors: active/);
   assert.match(css, /background: Canvas !important/);
-  assert.match(css, /button:disabled/);
-  assert.doesNotMatch(css, /--glass-tint: #(131926|17202c|121b2a|182133|18202f)/);
+});
+
+test("every bundled series cover has a small version", async () => {
+  const { access, readdir } = await import("node:fs/promises");
+  const { smallCover } = await import("../app/series-data.ts");
+  const covers = (await readdir(new URL("../public/assets/series/", import.meta.url))).filter((name) => /\.(jpg|png)$/.test(name));
+  assert.ok(covers.length > 0);
+  for (const name of covers) {
+    const small = smallCover(`/assets/series/${name}`);
+    assert.match(small, /\/small\/.*\.webp$/);
+    await access(new URL(`../public${small}`, import.meta.url));
+  }
+  const official = "/api/card-image?url=x";
+  assert.equal(smallCover(official), official);
 });
