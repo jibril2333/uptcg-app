@@ -12,7 +12,7 @@ export function CardImage({ card }: { card: UaCard }) {
   return <img src={cardThumbnailUrl(card)} alt={`${card.cardNo} ${card.name}`} width="400" height="559" loading="lazy" decoding="async" />;
 }
 
-/** Selling price of the shop; without a listing a dash keeps the place. */
+/** Best selling price; without a listing a dash keeps the place. */
 export function CardPrice({ value }: { value: number | null }) {
   return <small className="card__price">{formatYen(value)}</small>;
 }

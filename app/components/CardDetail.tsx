@@ -4,8 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cardImageUrl, cardThumbnailUrl } from "../card-image";
 import type { UaCard } from "../cards/CardCatalog";
 import { cardColor } from "../cards/card-search";
-import { formatStock, formatYen, SHOP_ORIGIN } from "../prices/shop-offers";
-import { usePrices } from "../prices/use-prices";
+import { PriceTable } from "../prices/PriceTable";
 import { energyPalette, EnergyValue, Rarity } from "./energy";
 import { Icon } from "./Icon";
 import { useSheetDrag } from "./sheet-drag";
@@ -14,8 +13,6 @@ import { useSheetDrag } from "./sheet-drag";
 const CLOSING_TIME = 160;
 
 export function CardDetail({ card, onClose: onClosed, workCode }: { card: UaCard; onClose: () => void; workCode: string }) {
-  const prices = usePrices([workCode]);
-  const offer = prices.find(card);
   const closeButton = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLElement>(null);
   const [isClosing, setIsClosing] = useState(false);
@@ -48,12 +45,6 @@ export function CardDetail({ card, onClose: onClosed, workCode }: { card: UaCard
     ["BP", card.bp],
     ["类型", card.category],
   ] as const;
-  const priceFacts = [
-    ["遊々亭售价", formatYen(offer?.sell)],
-    ["收购价", formatYen(offer?.buy)],
-    ["库存", formatStock(offer?.stock ?? "")],
-    ["更新", prices.updatedOn],
-  ] as const;
   const details = [
     ["特征", card.attributes],
     ["产生能量", card.generatedEnergy?.join(" · ")],
@@ -79,15 +70,12 @@ export function CardDetail({ card, onClose: onClosed, workCode }: { card: UaCard
             <div className="card-facts">
               {facts.map(([label, value]) => <span key={label}><small>{label}</small><strong>{value || "-"}</strong></span>)}
             </div>
-            <div className="card-facts">
-              {priceFacts.map(([label, value]) => <span key={label}><small>{label}</small><strong>{value || "-"}</strong></span>)}
-            </div>
+            <PriceTable card={card} workCode={workCode} />
             <dl className="card-details">
               {details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "-"}</dd></div>)}
             </dl>
             <div className="card-sheet__links">
               <a className="button" href={card.detailOfficialUrl} target="_blank" rel="noreferrer">官方資料<Icon name="external" /></a>
-              {offer?.path && <a className="button" href={`${SHOP_ORIGIN}${offer.path}`} target="_blank" rel="noreferrer">遊々亭<Icon name="external" /></a>}
             </div>
           </div>
         </div>
