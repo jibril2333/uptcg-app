@@ -8,6 +8,11 @@ export function cardColor(card: UaCard) {
   return card.needEnergy?.match(/^[赤青黄緑紫]/)?.[0] ?? "";
 }
 
+/** Action point cards are kept beside a deck and do not count towards its 50 cards. */
+export function isActionPoint(card: UaCard) {
+  return card.category === "アクションポイント";
+}
+
 const searchTexts = new WeakMap<UaCard, string>();
 
 /** Lower-cased text of a card, built once and reused for every key press. */

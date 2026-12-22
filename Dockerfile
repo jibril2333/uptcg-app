@@ -36,6 +36,7 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/node_modules/sharp ./node_modules/sharp
 COPY --from=build --chown=node:node /app/node_modules/@img ./node_modules/@img
 COPY --from=build --chown=node:node /app/node_modules/detect-libc ./node_modules/detect-libc
+COPY --chown=node:node scripts/action-points.mjs ./scripts/action-points.mjs
 COPY --chown=node:node scripts/thumbnail.mjs ./scripts/thumbnail.mjs
 COPY --chown=node:node scripts/card-update-manager.mjs ./scripts/card-update-manager.mjs
 COPY --chown=node:node scripts/ntfy-manager.mjs ./scripts/ntfy-manager.mjs

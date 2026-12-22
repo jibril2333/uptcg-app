@@ -7,7 +7,9 @@ import { FilterBar, FilterSelect, FilterToggle, ProductTabs } from "../component
 import { SeriesHero, SeriesPicker } from "../components/SeriesHero";
 import { useSelectedWork } from "../components/work-selection";
 import { useWorkTheme } from "../components/WorkTheme";
-import { CardGrid, CardImage, CardNumber } from "./CardGrid";
+import { PriceSource } from "../prices/PriceSource";
+import { usePrices } from "../prices/use-prices";
+import { CardGrid, CardImage, CardNumber, CardPrice } from "./CardGrid";
 import { cardColor, searchText, unique } from "./card-search";
 import { loadCards } from "./card-source";
 
@@ -54,12 +56,13 @@ export type UaWork = {
   originalName: string;
 };
 
-const CatalogCard = memo(function CatalogCard({ card, onSelect }: { card: UaCard; onSelect: (card: UaCard) => void }) {
+const CatalogCard = memo(function CatalogCard({ card, onSelect, price }: { card: UaCard; onSelect: (card: UaCard) => void; price: number | null }) {
   return (
     <button className="card" type="button" onClick={() => onSelect(card)}>
       <span className="card__image"><CardImage card={card} /></span>
       <strong>{card.name}</strong>
       <CardNumber card={card} />
+      <CardPrice value={price} />
     </button>
   );
 });
@@ -91,6 +94,7 @@ export function CardCatalog({ works }: { works: UaWork[] }) {
 
 function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
   const { datasets } = work;
+  const prices = usePrices([work.code]);
   const [activeProduct, setActiveProduct] = useState(datasets[0]?.productKey ?? "");
   const [cards, setCards] = useState<UaCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -184,10 +188,10 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
           <div className="placeholder"><h2>卡牌资料读取失败</h2><p>{loadError}</p></div>
         ) : (
           <>
-            <p className="result-line">{activeDataset?.setCode ?? "全系列"} · <strong>{filteredCards.length}</strong> / {cards.length} 张</p>
+            <p className="result-line">{activeDataset?.setCode ?? "全系列"} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
             {filteredCards.length ? (
               <CardGrid cards={filteredCards} listKey={[activeProduct, needle, rarity, color, category, parallelOnly].join("|")}>
-                {(card) => <CatalogCard card={card} key={card.image} onSelect={setSelected} />}
+                {(card) => <CatalogCard card={card} key={card.image} onSelect={setSelected} price={prices.find(card)?.sell ?? null} />}
               </CardGrid>
             ) : (
               <div className="placeholder"><h2>暂无符合条件的卡牌</h2></div>
@@ -196,7 +200,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
         )}
       </section>
 
-      {selected && <CardDetail card={selected} onClose={closeDetail} />}
+      {selected && <CardDetail card={selected} onClose={closeDetail} workCode={work.code} />}
     </>
   );
 }

@@ -3,12 +3,18 @@
 import { startTransition, useCallback, useState, type ReactNode } from "react";
 import { cardThumbnailUrl } from "../card-image";
 import { Rarity } from "../components/energy";
+import { formatYen } from "../prices/shop-offers";
 import type { UaCard } from "./CardCatalog";
 
 const BATCH = 48;
 
 export function CardImage({ card }: { card: UaCard }) {
   return <img src={cardThumbnailUrl(card)} alt={`${card.cardNo} ${card.name}`} width="400" height="559" loading="lazy" decoding="async" />;
+}
+
+/** Selling price of the shop; without a listing a dash keeps the place. */
+export function CardPrice({ value }: { value: number | null }) {
+  return <small className="card__price">{formatYen(value)}</small>;
 }
 
 /** Card number and rarity. The set code gives way first where space is short. */

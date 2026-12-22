@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { THUMBNAIL_WIDTHS, smallImage } from "./thumbnail.mjs";
+import { createActionPointList } from "./action-points.mjs";
 import { createCardUpdateManager } from "./card-update-manager.mjs";
 import { createNtfyManager } from "./ntfy-manager.mjs";
 
@@ -178,6 +179,8 @@ const cardUpdateManager = createCardUpdateManager({
 });
 await cardUpdateManager.initialize();
 
+const actionPoints = createActionPointList({ cardAssetRoot, getCatalog: () => globalThis.__UPTCG_CARD_CATALOG__ });
+
 const { default: worker } = await import(pathToFileURL(workerPath).href);
 
 async function sendResponse(incoming, outgoing, response) {
@@ -269,6 +272,10 @@ const server = createServer(async (incoming, outgoing) => {
     }
     if (new URL(request.url).pathname === "/api/ntfy") {
       await sendResponse(incoming, outgoing, await ntfyResponse(request));
+      return;
+    }
+    if (new URL(request.url).pathname === "/api/action-points") {
+      await sendResponse(incoming, outgoing, jsonResponse({ items: await actionPoints() }));
       return;
     }
     if (["GET", "HEAD"].includes(incoming.method || "GET")) {

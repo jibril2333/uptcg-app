@@ -10,12 +10,15 @@ import { smallCover } from "../../series-data";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { UaCard, UaWork } from "../../cards/CardCatalog";
 import { cardImageUrl, cardThumbnailUrl } from "../../card-image";
-import { CardGrid, CardImage, CardNumber } from "../../cards/CardGrid";
-import { cardColor, searchText, unique } from "../../cards/card-search";
+import { CardGrid, CardImage, CardNumber, CardPrice } from "../../cards/CardGrid";
+import { cardColor, isActionPoint, searchText, unique } from "../../cards/card-search";
 import { loadCards } from "../../cards/card-source";
+import { PriceSource } from "../../prices/PriceSource";
+import { formatYen } from "../../prices/shop-offers";
+import { usePrices } from "../../prices/use-prices";
 import { loadDecks, storeDecks, type SavedDeck, type SavedDeckCard } from "../deck-storage";
 
-const BuilderCard = memo(function BuilderCard({ card, onAdd, quantity }: { card: UaCard; onAdd: (card: UaCard) => void; quantity: number }) {
+const BuilderCard = memo(function BuilderCard({ card, onAdd, price, quantity }: { card: UaCard; onAdd: (card: UaCard) => void; price: number | null; quantity: number }) {
   return (
     <button className="card" type="button" onClick={() => onAdd(card)} aria-label={`加入 ${card.name}`}>
       <span className="card__image">
@@ -25,6 +28,7 @@ const BuilderCard = memo(function BuilderCard({ card, onAdd, quantity }: { card:
       </span>
       <strong>{card.name}</strong>
       <CardNumber card={card} />
+      <CardPrice value={price} />
     </button>
   );
 });
@@ -63,6 +67,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
 
   const activeWork = works.find((work) => work.code === activeWorkCode);
   useWorkTheme(activeWork?.code, selectedColor);
+  const prices = usePrices(hasStarted && activeWork ? [activeWork.code] : []);
   const allDatasets = useMemo(() => activeWork?.datasets ?? [], [activeWork]);
   const datasets = selectedColor
     ? allDatasets.filter((dataset) => !dataset.colors.length || dataset.colors.includes(selectedColor))
@@ -102,7 +107,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       const savedProductKey = saved.cards[0]?.card.image.split("/")[2];
       setDeckId(saved.id);
       setDeckName(saved.name);
-      setDeckEntries(Object.fromEntries(saved.cards.map((item) => [item.card.image, item])));
+      setDeckEntries(Object.fromEntries(saved.cards.filter((item) => !isActionPoint(item.card)).map((item) => [item.card.image, item])));
       setSelectedColor(savedColor);
       setHasStarted(true);
       if (savedWork) {
@@ -129,7 +134,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     setIsLoading(true);
     setLoadError("");
     loadCards([activeDataset])
-      .then((loaded) => { if (!cancelled) setCards(loaded); })
+      .then((loaded) => { if (!cancelled) setCards(loaded.filter((card) => !isActionPoint(card))); })
       .catch(() => { if (!cancelled) setLoadError("暂时无法读取这个产品的卡牌资料。"); })
       .finally(() => { if (!cancelled) setIsLoading(false); });
     return () => { cancelled = true; };
@@ -155,7 +160,6 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     return values;
   }, [deckItems]);
   const maxCurve = Math.max(...energyCurve, 1);
-  const apCount = deckItems.filter((item) => item.card.category === "アクションポイント").reduce((total, item) => total + item.count, 0);
   const triggerCount = deckItems.filter((item) => item.card.trigger && item.card.trigger !== "-").reduce((total, item) => total + item.count, 0);
 
   const resetFilters = () => {
@@ -370,10 +374,10 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
             <div className="placeholder"><h2>卡牌资料读取失败</h2><p>{loadError}</p></div>
           ) : (
             <>
-              <p className="result-line">{activeDataset?.setCode} · <strong>{filteredCards.length}</strong> / {cards.length} 张</p>
+              <p className="result-line">{activeDataset?.setCode} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
               {filteredCards.length ? (
                 <CardGrid cards={filteredCards} listKey={[activeDataset?.productKey, selectedColor, needle, category, rarity, parallelOnly].join("|")}>
-                  {(card) => <BuilderCard card={card} key={card.image} onAdd={addFromGrid} quantity={deckEntries[card.image]?.count || 0} />}
+                  {(card) => <BuilderCard card={card} key={card.image} onAdd={addFromGrid} price={prices.find(card)?.sell ?? null} quantity={deckEntries[card.image]?.count || 0} />}
                 </CardGrid>
               ) : (
                 <div className="placeholder"><h2>暂无符合条件的卡牌</h2></div>
@@ -391,7 +395,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
           <input className="deck-name" aria-label="牌组名称" value={deckName} maxLength={40} onChange={(event) => setDeckName(event.target.value)} />
           <div className="deck-count"><strong>{totalCount}</strong><span>/ 50 张</span></div>
           <div className="deck-progress"><i style={{ width: `${Math.min(totalCount / 50, 1) * 100}%` }} /></div>
-          <div className="deck-facts"><span>AP <strong>{apCount}</strong></span><span>触发 <strong>{triggerCount}</strong></span><span>种类 <strong>{deckItems.length}</strong></span></div>
+          <div className="deck-facts"><span>触发 <strong>{triggerCount}</strong></span><span>种类 <strong>{deckItems.length}</strong></span><span>售价合计 <strong>{formatYen(prices.total(deckItems))}</strong></span></div>
           <div className="energy-curve" role="img" aria-label="能量曲线">
             {energyCurve.map((value, index) => <span key={index}><strong>{value}</strong><i style={{ height: `${Math.max((value / maxCurve) * 42, value ? 5 : 2)}px` }} /><small>{index === 5 ? "5+" : index}</small></span>)}
           </div>
