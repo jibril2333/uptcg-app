@@ -1,44 +1,32 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FilterBar, FilterSelect, FilterToggle, GlassBar } from "../../components/FilterBar";
-import { GlassSurface } from "../../components/GlassSurface";
+import { ENERGIES, EnergyChoice, EnergyToken, energyLabel } from "../../components/energy";
+import { FilterBar, FilterSelect, FilterToggle, ProductTabs } from "../../components/FilterBar";
 import { Icon } from "../../components/Icon";
 import { useWorkTheme } from "../../components/WorkTheme";
 import { smallCover } from "../../series-data";
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { UaCard, UaWork } from "../../cards/CardCatalog";
-import { cardImageUrl } from "../../card-image";
-import { CardGrid, CardImage } from "../../cards/CardGrid";
+import { cardImageUrl, cardThumbnailUrl } from "../../card-image";
+import { CardGrid, CardImage, CardNumber } from "../../cards/CardGrid";
 import { cardColor, searchText, unique } from "../../cards/card-search";
 import { loadCards } from "../../cards/card-source";
 import { loadDecks, storeDecks, type SavedDeck, type SavedDeckCard } from "../deck-storage";
-
-const DECK_COLORS = [
-  { code: "赤", label: "红色", hex: "#d84c45" },
-  { code: "青", label: "蓝色", hex: "#3288d1" },
-  { code: "黄", label: "黄色", hex: "#dcae27" },
-  { code: "緑", label: "绿色", hex: "#43a269" },
-  { code: "紫", label: "紫色", hex: "#9561c7" },
-];
 
 const BuilderCard = memo(function BuilderCard({ card, onAdd, quantity }: { card: UaCard; onAdd: (card: UaCard) => void; quantity: number }) {
   return (
     <button className="card" type="button" onClick={() => onAdd(card)} aria-label={`加入 ${card.name}`}>
       <span className="card__image">
         <CardImage card={card} />
-        {quantity > 0 && <span className="card__badge card__badge--count" key={quantity}>×{quantity}</span>}
+        {quantity > 0 && <span className="card__count">×{quantity}</span>}
         <span className="card__add"><Icon name="plus" /></span>
       </span>
       <strong>{card.name}</strong>
-      <small>{card.cardNo} · {card.rarity}</small>
+      <CardNumber card={card} />
     </button>
   );
 });
-
-function colorLabel(code: string) {
-  return DECK_COLORS.find((color) => color.code === code)?.label ?? code;
-}
 
 function cardCost(card: UaCard) {
   return Number.parseInt(card.needEnergy?.match(/\d+/)?.[0] || "0", 10);
@@ -73,7 +61,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   const router = useRouter();
 
   const activeWork = works.find((work) => work.code === activeWorkCode);
-  useWorkTheme(activeWork?.code, selectedColor, hasStarted ? activeWork?.image : undefined);
+  useWorkTheme(activeWork?.code, selectedColor);
   const allDatasets = useMemo(() => activeWork?.datasets ?? [], [activeWork]);
   const datasets = selectedColor
     ? allDatasets.filter((dataset) => !dataset.colors.length || dataset.colors.includes(selectedColor))
@@ -81,7 +69,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   const activeDataset = datasets.find((dataset) => dataset.productKey === activeProduct) ?? datasets[0];
   const availableColors = useMemo(() => {
     const values = new Set(allDatasets.flatMap((dataset) => dataset.colors));
-    return DECK_COLORS.filter((color) => values.has(color.code));
+    return ENERGIES.map((energy) => energy.code).filter((code) => values.has(code));
   }, [allDatasets]);
   const deckItems = useMemo(
     () => Object.values(deckEntries).sort((a, b) => a.card.cardNo.localeCompare(b.card.cardNo, "ja")),
@@ -225,7 +213,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
 
   const addCard = (card: UaCard) => {
     const color = cardColor(card);
-    if (color && color !== selectedColor) return setNotice(`当前牌组只能加入${colorLabel(selectedColor)}卡牌。`);
+    if (color && color !== selectedColor) return setNotice(`当前牌组只能加入${energyLabel(selectedColor)}卡牌。`);
     const sameNumberCount = deckItems.filter((item) => item.card.cardNo === card.cardNo).reduce((total, item) => total + item.count, 0);
     if (totalCount >= 50) return setNotice("牌组已经达到 50 张上限。");
     if (sameNumberCount >= 4) return setNotice("同一卡号最多加入 4 张。 ");
@@ -286,22 +274,17 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       canvas.height = 1120;
       const context = canvas.getContext("2d");
       if (!context) throw new Error("canvas");
-      context.fillStyle = "#eff5fc";
+      context.fillStyle = "#ffffff";
       context.fillRect(0, 0, canvas.width, canvas.height);
-      const glow = context.createRadialGradient(1400, 130, 20, 1400, 130, 700);
-      glow.addColorStop(0, "rgba(140,193,239,.3)");
-      glow.addColorStop(1, "rgba(239,245,252,0)");
-      context.fillStyle = glow;
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.fillStyle = "#215880";
+      context.fillStyle = "#59616d";
       context.font = "700 28px sans-serif";
       context.fillText("UPTCG · UNION ARENA", 52, 52);
-      context.fillStyle = "#20334b";
+      context.fillStyle = "#16191f";
       context.font = "800 46px sans-serif";
       context.fillText(deckName.trim() || "我的牌組", 52, 105);
-      context.fillStyle = "#53657a";
+      context.fillStyle = "#59616d";
       context.font = "22px sans-serif";
-      context.fillText(`${activeWork.name} · ${colorLabel(selectedColor)} · ${totalCount}/50 张`, 52, 142);
+      context.fillText(`${activeWork.name} · ${energyLabel(selectedColor)} · ${totalCount}/50 张`, 52, 142);
       const cardWidth = 145;
       const cardHeight = 203;
       const gap = 14;
@@ -341,7 +324,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
                   aria-pressed={work.code === activeWorkCode}
                   onClick={() => selectSetupWork(work.code)}
                 >
-                  <span className="series-choice__art"><img src={smallCover(work.image)} alt="" loading="lazy" /><i><Icon name="check" /></i></span>
+                  <span className="series-choice__art"><img src={smallCover(work.image)} alt="" loading="lazy" decoding="async" /><i><Icon name="check" /></i></span>
                   <strong>{work.name}</strong>
                   <small>{work.datasets.reduce((total, dataset) => total + dataset.cardCount, 0)} 张</small>
                 </button>
@@ -349,25 +332,11 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
             </div>
           </section>
         </div>
-        <GlassSurface><footer className="setup-bar">
+        <footer className="setup-bar">
           <strong>{activeWork ? activeWork.name : "选择作品"}</strong>
-          <div className="color-choices" role="group" aria-label="选择颜色">
-            {DECK_COLORS.map((color) => (
-              <button
-                className={color.code === selectedColor ? "is-selected" : undefined}
-                style={{ "--deck-color": color.hex } as CSSProperties}
-                key={color.code}
-                type="button"
-                disabled={!availableColors.some((item) => item.code === color.code)}
-                aria-pressed={color.code === selectedColor}
-                aria-label={color.label}
-                title={color.label}
-                onClick={() => setSelectedColor(color.code)}
-              />
-            ))}
-          </div>
+          <EnergyChoice label="选择颜色" available={availableColors} value={selectedColor} onChange={setSelectedColor} />
           <button className="button button--prominent" type="button" disabled={!activeWork || !selectedColor} onClick={startBuilding}>选择卡牌<Icon name="forward" /></button>
-        </footer></GlassSurface>
+        </footer>
       </>
     );
   }
@@ -379,30 +348,17 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       <section className="builder__main">
         <header className="page-header">
           <h1>{activeWork?.name}</h1>
-          <button className="button" type="button" onClick={returnToSetup}>
-            <i className="color-dot" style={{ "--deck-color": DECK_COLORS.find((color) => color.code === selectedColor)?.hex } as CSSProperties} />更改作品 / 颜色
-          </button>
+          <button className="button" type="button" onClick={returnToSetup}><EnergyToken code={selectedColor} />更改作品 / 颜色</button>
         </header>
 
-        <GlassBar>
-          {datasets.length > 1 && <GlassSurface><div className="segmented">
-            <div role="tablist" aria-label="卡牌产品">
-              {datasets.map((dataset) => {
-                const isActive = dataset.productKey === activeDataset?.productKey;
-                return (
-                  <button className={isActive ? "is-active" : undefined} key={dataset.productKey} title={dataset.productName} type="button" role="tab" aria-selected={isActive} onClick={() => selectProduct(dataset.productKey)}>
-                    {dataset.setCode}<small>{dataset.cardCount}</small>
-                  </button>
-                );
-              })}
-            </div>
-          </div></GlassSurface>}
+        <div className="toolbar">
+          <ProductTabs activeKey={activeDataset?.productKey} datasets={datasets} onSelect={selectProduct} />
           <FilterBar query={query} setQuery={setQuery} placeholder="卡名、编号或效果" isFiltered={isFiltered} onReset={resetFilters}>
             <FilterSelect label="卡牌类型" allLabel="全部类型" options={categoryOptions} value={category} onChange={setCategory} />
             <FilterSelect label="稀有度" allLabel="全部稀有度" options={rarityOptions} value={rarity} onChange={setRarity} />
             <FilterToggle checked={parallelOnly} onChange={setParallelOnly}>平行卡</FilterToggle>
           </FilterBar>
-        </GlassBar>
+        </div>
 
         <div className="card-area">
           {isLoading ? (
@@ -424,9 +380,9 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
         </div>
       </section>
 
-      <GlassSurface><aside className="deck-editor" aria-label="牌组编辑器" data-open={isEditorOpen || undefined}>
+      <aside className="deck-editor" aria-label="牌组编辑器" data-open={isEditorOpen || undefined}>
         <button className="deck-editor__handle" type="button" aria-expanded={isEditorOpen} aria-controls="deck-editor-body" onClick={() => setIsEditorOpen((value) => !value)}>
-          <span>{deckName}</span><strong>{totalCount} / 50 张</strong><Icon name="up" />
+          <EnergyToken code={selectedColor} /><span>{deckName}</span><strong>{totalCount} / 50 张</strong><Icon name="up" />
         </button>
         <div className="deck-editor__scroll" id="deck-editor-body">
           <input className="deck-name" aria-label="牌组名称" value={deckName} maxLength={40} onChange={(event) => setDeckName(event.target.value)} />
@@ -438,7 +394,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
           </div>
           {deckItems.length ? (
             <div className="deck-list">
-              {deckItems.map((item) => <button key={item.card.image} type="button" onClick={() => removeCard(item.card.image)} aria-label={`移除一张 ${item.card.name}`}><img src={cardImageUrl(item.card)} alt="" /><span>×{item.count}</span></button>)}
+              {deckItems.map((item) => <button key={item.card.image} type="button" onClick={() => removeCard(item.card.image)} aria-label={`移除一张 ${item.card.name}`}><img src={cardThumbnailUrl(item.card)} alt="" decoding="async" /><span>×{item.count}</span></button>)}
             </div>
           ) : (
             <div className="placeholder placeholder--small"><p>暂无卡牌</p></div>
@@ -450,7 +406,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
           <button className="button" type="button" onClick={exportDeck}>导出图片</button>
           <button className="button button--prominent" type="button" onClick={saveDeck}>保存</button>
         </div>
-      </aside></GlassSurface>
+      </aside>
     </div>
   );
 }

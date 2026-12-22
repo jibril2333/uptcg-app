@@ -1,22 +1,19 @@
 "use client";
 
 import { startTransition, useCallback, useState, type ReactNode } from "react";
-import { cardImageUrl } from "../card-image";
+import { cardThumbnailUrl } from "../card-image";
 import type { UaCard } from "./CardCatalog";
 
 const BATCH = 48;
 
-/** Fades an image in when it arrives; images the browser already has appear at once. */
-function reveal(image: HTMLImageElement | null) {
-  if (!image || image.complete) return;
-  image.dataset.loading = "true";
-  const show = () => { delete image.dataset.loading; };
-  image.addEventListener("load", show, { once: true });
-  image.addEventListener("error", show, { once: true });
+export function CardImage({ card }: { card: UaCard }) {
+  return <img src={cardThumbnailUrl(card)} alt={`${card.cardNo} ${card.name}`} width="400" height="559" loading="lazy" decoding="async" />;
 }
 
-export function CardImage({ card }: { card: UaCard }) {
-  return <img ref={reveal} src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} loading="lazy" decoding="async" />;
+/** Card number and rarity. The set code gives way first where space is short. */
+export function CardNumber({ card }: { card: UaCard }) {
+  const [set, number] = card.cardNo.includes("/") ? card.cardNo.split("/", 2) : ["", card.cardNo];
+  return <small className="card__number"><span>{set && <i>{set}/</i>}{number}</span>{card.rarity && <b>{card.rarity}</b>}</small>;
 }
 
 /**

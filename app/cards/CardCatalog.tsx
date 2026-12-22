@@ -2,12 +2,12 @@
 
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { CardDetail } from "../components/CardDetail";
-import { FilterBar, FilterSelect, FilterToggle, GlassBar } from "../components/FilterBar";
-import { GlassSurface } from "../components/GlassSurface";
+import { EnergyChoice } from "../components/energy";
+import { FilterBar, FilterSelect, FilterToggle, ProductTabs } from "../components/FilterBar";
 import { SeriesHero, SeriesPicker } from "../components/SeriesHero";
 import { useSelectedWork } from "../components/work-selection";
 import { useWorkTheme } from "../components/WorkTheme";
-import { CardGrid, CardImage } from "./CardGrid";
+import { CardGrid, CardImage, CardNumber } from "./CardGrid";
 import { cardColor, searchText, unique } from "./card-search";
 import { loadCards } from "./card-source";
 
@@ -57,12 +57,9 @@ export type UaWork = {
 const CatalogCard = memo(function CatalogCard({ card, onSelect }: { card: UaCard; onSelect: (card: UaCard) => void }) {
   return (
     <button className="card" type="button" onClick={() => onSelect(card)}>
-      <span className="card__image">
-        <CardImage card={card} />
-        {card.rarity && <span className="card__badge">{card.rarity}</span>}
-      </span>
+      <span className="card__image"><CardImage card={card} /></span>
       <strong>{card.name}</strong>
-      <small>{card.cardNo}</small>
+      <CardNumber card={card} />
     </button>
   );
 });
@@ -73,7 +70,7 @@ export function CardCatalog({ works }: { works: UaWork[] }) {
     (workTotal, work) => workTotal + work.datasets.reduce((total, dataset) => total + dataset.cardCount, 0),
     0,
   );
-  useWorkTheme(selectedWork?.code, undefined, selectedWork?.image);
+  useWorkTheme(selectedWork?.code);
 
   if (selectedWork) return <WorkCards key={selectedWork.code} work={selectedWork} onBack={close} />;
   return (
@@ -92,7 +89,7 @@ export function CardCatalog({ works }: { works: UaWork[] }) {
   );
 }
 
-function WorkCards({ onBack, work }: { onBack: (cover: Element | null) => void; work: UaWork }) {
+function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
   const { datasets } = work;
   const [activeProduct, setActiveProduct] = useState(datasets[0]?.productKey ?? "");
   const [cards, setCards] = useState<UaCard[]>([]);
@@ -170,34 +167,15 @@ function WorkCards({ onBack, work }: { onBack: (cover: Element | null) => void; 
         {officialListUrl && <a href={officialListUrl} target="_blank" rel="noreferrer">官方卡表</a>}
       </SeriesHero>
 
-      <GlassBar>
-        {datasets.length > 1 && <GlassSurface><div className="segmented">
-          <div role="tablist" aria-label="卡牌产品">
-            {datasets.map((dataset) => {
-              const isActive = dataset.productKey === activeDataset?.productKey;
-              return (
-                <button
-                  className={isActive ? "is-active" : undefined}
-                  key={dataset.productKey}
-                  title={isActive ? `${dataset.productName}（再次点击显示全系列）` : dataset.productName}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => selectDataset(dataset.productKey)}
-                >
-                  {dataset.setCode}<small>{dataset.cardCount}</small>
-                </button>
-              );
-            })}
-          </div>
-        </div></GlassSurface>}
+      <div className="toolbar">
+        <ProductTabs activeKey={activeDataset?.productKey} clearHint="再次点击显示全系列" datasets={datasets} onSelect={selectDataset} />
         <FilterBar query={query} setQuery={setQuery} placeholder="卡名、编号或效果" isFiltered={isFiltered} onReset={resetCatalog}>
+          <EnergyChoice canClear available={colorOptions} value={color} onChange={(code) => setColor(code || "all")} />
           <FilterSelect label="稀有度" allLabel="全部稀有度" options={rarityOptions} value={rarity} onChange={setRarity} />
-          <FilterSelect label="颜色" allLabel="全部颜色" options={colorOptions} value={color} onChange={setColor} />
           <FilterSelect label="卡牌类型" allLabel="全部类型" options={categoryOptions} value={category} onChange={setCategory} />
           <FilterToggle checked={parallelOnly} onChange={setParallelOnly}>平行卡</FilterToggle>
         </FilterBar>
-      </GlassBar>
+      </div>
 
       <section className="card-area" aria-label={`${work.name}卡牌目录`}>
         {isLoading ? (

@@ -4,7 +4,6 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { UaWork } from "../cards/CardCatalog";
-import { rememberCover } from "./cover-morph";
 
 const OPENED_HERE = "uptcgOpenedWork";
 
@@ -29,8 +28,7 @@ export function useSelectedWork(works: UaWork[]) {
     listPosition.current = null;
   }, [code]);
 
-  const open = useCallback((work: UaWork, tile?: Element | null) => {
-    rememberCover(tile, work.code);
+  const open = useCallback((work: UaWork) => {
     listPosition.current = window.scrollY;
     // The names are the router's own; it restores the same place after a reload.
     window.history.replaceState({ ...window.history.state, __vinext_scrollX: 0, __vinext_scrollY: window.scrollY }, "");
@@ -41,15 +39,14 @@ export function useSelectedWork(works: UaWork[]) {
     window.scrollTo(0, 0);
   }, []);
 
-  const close = useCallback((cover?: Element | null) => {
-    rememberCover(cover, code);
+  const close = useCallback(() => {
     if (window.history.state?.[OPENED_HERE]) { window.history.back(); return; }
     const url = new URL(window.location.href);
     url.searchParams.delete("series");
     window.history.replaceState({}, "", url);
     flushSync(() => setCode(""));
     window.scrollTo(0, 0);
-  }, [code]);
+  }, []);
 
   return { close, open, work: works.find((work) => work.code === code) };
 }

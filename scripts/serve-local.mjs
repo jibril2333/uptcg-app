@@ -4,6 +4,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { THUMBNAIL_WIDTHS, smallImage } from "./thumbnail.mjs";
 import { createCardUpdateManager } from "./card-update-manager.mjs";
 import { createNtfyManager } from "./ntfy-manager.mjs";
 
@@ -287,7 +288,9 @@ const server = createServer(async (incoming, outgoing) => {
       waitUntil(promise) { pending.push(Promise.resolve(promise)); },
     });
 
-    await sendResponse(incoming, outgoing, response);
+    const { pathname, searchParams } = new URL(request.url);
+    const width = searchParams.get("size") === "small" && THUMBNAIL_WIDTHS[pathname];
+    await sendResponse(incoming, outgoing, width ? await smallImage(response, width) : response);
     if (pending.length) void Promise.allSettled(pending);
   } catch (error) {
     console.error(error);

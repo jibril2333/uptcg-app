@@ -25,7 +25,7 @@ test("unrecognized values cannot inject styles or inherit prototype properties",
   }
 });
 
-test("light theme text and buttons exceed 4.5:1 contrast across every work hue", () => {
+test("text on a work band and accents exceed 4.5:1 contrast across every work hue", () => {
   const luminance = (rgb) => rgb.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
     .reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
   const hsl = (value) => {
@@ -37,13 +37,13 @@ test("light theme text and buttons exceed 4.5:1 contrast across every work hue",
     });
   };
   const contrast = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
-  const ink = luminance([16 / 255, 32 / 255, 48 / 255]);
-  const paper = luminance([239 / 255, 245 / 255, 252 / 255]);
+  const ink = luminance([0x3d / 255, 0x44 / 255, 0x4f / 255]);
+  const paper = luminance([0xf1 / 255, 0xf2 / 255, 0xf5 / 255]);
   const seen = new Set();
   for (let i = 0; i < 10000 && seen.size < 360; i++) {
     const theme = workTheme(`W${i}`);
     seen.add(theme["--work-accent"]);
-    assert.ok(contrast(luminance(hsl(theme["--work-fill"])), ink) >= 4.5, `button W${i}`);
+    assert.ok(contrast(luminance(hsl(theme["--work-light"])), ink) >= 4.5, `band W${i}`);
     assert.ok(contrast(luminance(hsl(theme["--work-accent"])), paper) >= 4.5, `accent W${i}`);
   }
   assert.equal(seen.size, 360);

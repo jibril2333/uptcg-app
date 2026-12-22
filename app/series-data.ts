@@ -13,13 +13,13 @@ export function officialCover(code: string) {
 
 /** Newest first. Works that are not listed appear under their official name. */
 export const series: SeriesItem[] = [
-  { code: "JBA", name: "JOJO的奇妙冒險" },
-  { code: "ICG", name: "草莓100%" },
-  { code: "UPD", name: "賽馬娘 Pretty Derby" },
-  { code: "DGM", name: "驅魔少年" },
-  { code: "STG", name: "命運石之門" },
-  { code: "TTG", name: "天元突破 紅蓮螺巖" },
-  { code: "IMC", name: "偶像大師 灰姑娘女孩" },
+  { code: "JBA", name: "JOJO的奇妙冒險", ext: "jpg" },
+  { code: "ICG", name: "草莓100%", ext: "jpg" },
+  { code: "UPD", name: "賽馬娘 Pretty Derby", ext: "jpg" },
+  { code: "DGM", name: "驅魔少年", ext: "jpg" },
+  { code: "STG", name: "命運石之門", ext: "jpg" },
+  { code: "TTG", name: "天元突破 紅蓮螺巖", ext: "jpg" },
+  { code: "IMC", name: "偶像大師 灰姑娘女孩", ext: "jpg" },
   { code: "MST", name: "無職轉生", ext: "jpg" },
   { code: "GIM", name: "學園偶像大師", ext: "jpg" },
   { code: "CSM", name: "鏈鋸人", ext: "jpg" },
@@ -74,15 +74,16 @@ export const series: SeriesItem[] = [
   { code: "CGH", name: "Code Geass (魯路修)", ext: "png" },
   { code: "HTR", name: "獵人", ext: "png" },
   { code: "JJK", name: "咒術迴戰", ext: "png" },
-  { code: "MOE", name: "伊織萌" },
-  { code: "UNI", name: "UNION ARENA 通用卡", image: "/assets/union-arena.png" },
+  { code: "MOE", name: "伊織萌", ext: "jpg" },
+  { code: "UNI", name: "UNION ARENA 通用卡", image: "/assets/no-cover.webp" },
 ];
 
 export function seriesCover({ code, ext, image }: SeriesItem) {
   return image ?? (ext ? `/assets/series/${code}.${ext}` : officialCover(code));
 }
 
-/** Bundled covers have a small version; covers from the official site do not. */
+/** Bundled covers have a small file; the server reduces those from the official site. */
 export function smallCover(image: string) {
+  if (image.startsWith("/api/series-cover?")) return `${image}&size=small`;
   return image.replace(/^\/assets\/series\/([A-Z0-9]+)\.(jpg|png)$/, "/assets/series/small/$1.webp");
 }

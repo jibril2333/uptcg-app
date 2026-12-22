@@ -3,9 +3,7 @@
 import "../crypto-fallback";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GlassSurface } from "./GlassSurface";
 import { Icon } from "./Icon";
-import { LensNavigation } from "./LensNavigation";
 
 const navItems = [
   { id: "home", label: "首頁", href: "/" },
@@ -20,17 +18,11 @@ function activeItem(pathname: string) {
   return navItems.find((item) => item.href !== "/" && pathname.startsWith(item.href))?.id ?? "home";
 }
 
-/** Lives in the layout, so the glass stays in place while pages change beneath it. */
+/** A sidebar on wide screens, a tab bar on narrow ones. */
 export function SiteNavigation() {
   const active = activeItem(usePathname() ?? "/");
   const links = (short: boolean) => navItems.map((item) => (
-    <Link
-      className={item.id === active ? "is-active" : undefined}
-      aria-current={item.id === active ? "page" : undefined}
-      draggable={false}
-      href={item.href}
-      key={item.id}
-    >
+    <Link aria-current={item.id === active ? "page" : undefined} href={item.href} key={item.id}>
       <Icon name={item.id} />
       <span>{short && "shortLabel" in item ? item.shortLabel : item.label}</span>
     </Link>
@@ -38,17 +30,14 @@ export function SiteNavigation() {
 
   return (
     <>
-      <GlassSurface><aside className="sidebar">
+      <aside className="sidebar">
         <Link className="brand" href="/">
-          <img src="/assets/icon-small.png" alt="" width="36" height="36" />
+          <img src="/assets/icon-small.png" alt="" width="34" height="34" />
           <strong>UPTCG</strong>
         </Link>
-        <LensNavigation className="sidebar__nav" label="主要選單" activeKey={active}>{links(false)}</LensNavigation>
-      </aside></GlassSurface>
-
-      <GlassSurface><div className="tab-bar">
-        <LensNavigation className="tab-bar__nav" label="行動版主要選單" activeKey={active} minimizes>{links(true)}</LensNavigation>
-      </div></GlassSurface>
+        <nav aria-label="主要選單">{links(false)}</nav>
+      </aside>
+      <nav className="tab-bar" aria-label="行動版主要選單">{links(true)}</nav>
     </>
   );
 }

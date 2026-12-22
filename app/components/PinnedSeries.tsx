@@ -1,23 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { seriesCover, smallCover, type SeriesItem } from "../series-data";
-import { rememberCover } from "./cover-morph";
 import { Icon } from "./Icon";
 import { loadPinnedCodes, storePinnedCodes } from "./pinned-series-storage";
 
 const MAX_PINNED = 10;
 
 function SeriesTile({ item, isPinned, onToggle }: { item: SeriesItem; isPinned: boolean; onToggle: () => void }) {
-  const art = useRef<HTMLSpanElement>(null);
   return (
     <article className="series-choice">
-      <Link href={`/cards?series=${item.code}`} prefetch={false} aria-label={`查看 ${item.name} 卡表`} onClick={() => rememberCover(art.current, item.code)}>
-        <span ref={art} className="series-choice__art"><img src={smallCover(seriesCover(item))} alt="" loading="lazy" decoding="async" /></span>
+      <Link href={`/cards?series=${item.code}`} prefetch={false} aria-label={`查看 ${item.name} 卡表`}>
+        <span className="series-choice__art"><img src={smallCover(seriesCover(item))} alt="" loading="lazy" decoding="async" /></span>
         <strong>{item.name}</strong>
       </Link>
-      <button className={`pin-button${isPinned ? " is-pinned" : ""}`} type="button" aria-pressed={isPinned} aria-label={isPinned ? `取消置顶 ${item.name}` : `置顶 ${item.name}`} onClick={onToggle}><Icon name="star" /></button>
+      <button className="pin-button" type="button" aria-pressed={isPinned} aria-label={isPinned ? `取消置顶 ${item.name}` : `置顶 ${item.name}`} onClick={onToggle}><Icon name="star" /></button>
     </article>
   );
 }
@@ -62,7 +60,7 @@ export function PinnedSeries({ items }: { items: SeriesItem[] }) {
 
   return (
     <>
-      <section className="series-section" id="pinned" aria-labelledby="pinned-title">
+      <section className="series-section" id="pinned" aria-labelledby="pinned-title" data-size="large">
         <header><h2 id="pinned-title">我的置頂</h2><span>{pinnedCodes.length} / {MAX_PINNED}</span></header>
         {!isReady ? (
           <div className="placeholder placeholder--small" role="status"><span className="spinner" /></div>

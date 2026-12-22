@@ -1,6 +1,6 @@
 # UPTCG
 
-UNION ARENA 卡表、牌组与收藏管理。界面采用 Liquid Glass 风格，适配桌面与手机。
+UNION ARENA 卡表、牌组与收藏管理。适配桌面与手机。
 
 - **官方卡表**：按作品与产品浏览官方卡牌，支持搜索与筛选。
 - **牌组**：新建、编辑、搜索，查看能量曲线，导出 PNG。
@@ -36,7 +36,7 @@ docker compose up -d
 
 数据目录须为本地磁盘，SQLite 不能放在 SMB 或 NFS 上。
 
-镜像与数据目录都不含卡图。官方网站禁止其他网站直接引用图片，因此卡图由服务器转取后交给浏览器缓存，服务器不保存。官方网站无法访问时，未缓存的卡图无法显示。
+镜像与数据目录都不含卡图。官方网站禁止其他网站直接引用图片，因此卡图由服务器转取后交给浏览器缓存，服务器不保存。列表中的小图在转取时于内存中缩小。官方网站无法访问时，未缓存的卡图无法显示。
 
 ### 自动更新卡表
 
@@ -64,7 +64,6 @@ npm run sync:update                     # 仅新增或有变更的产品
 
 新增作品封面后，运行 `node scripts/build-cover-thumbnails.mjs` 生成缩略图。
 
-- [Liquid Glass 的实现](docs/liquid-glass.md)
 - [Linear → Codex → Pull Request](docs/linear-codex-setup.md)
 
 ## 发布

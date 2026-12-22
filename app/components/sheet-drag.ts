@@ -44,7 +44,7 @@ export function useSheetDrag(target: RefObject<HTMLElement | null>, onDismiss: (
       const distance = previous.y - start.y;
       start = null;
       if (distance > DISMISS_DISTANCE || speed > DISMISS_SPEED) { onDismiss(); return; }
-      sheet.style.transition = "translate .4s var(--spring)";
+      sheet.style.transition = "translate .2s ease-out";
       sheet.style.translate = "";
     };
 

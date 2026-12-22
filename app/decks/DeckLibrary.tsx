@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { cardImageUrl } from "../card-image";
+import { useEffect, useMemo, useState } from "react";
+import { cardThumbnailUrl } from "../card-image";
+import { cardColor } from "../cards/card-search";
+import { EnergyToken } from "../components/energy";
 import { Icon } from "../components/Icon";
 import { deckCardCount, loadDecks, storeDecks, type SavedDeck } from "./deck-storage";
 
@@ -45,7 +47,7 @@ export function DeckLibrary() {
         <h1>我的牌組</h1>
         <p className="stat-line"><span><strong>{decks.length}</strong> 副</span></p>
         <div className="page-header__actions">
-          <label className="search-field search-field--plain">
+          <label className="search-field">
             <Icon name="search" />
             <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="牌组名称或作品" aria-label="搜索牌组" />
           </label>
@@ -58,19 +60,21 @@ export function DeckLibrary() {
           <div className="placeholder" role="status"><span className="spinner" /><p>正在读取牌组</p></div>
         ) : filteredDecks.length ? (
           <div className="deck-grid">
-            {filteredDecks.map((deck) => (
-              <article className="deck-card" key={deck.id}>
+            {filteredDecks.map((deck) => {
+              const color = deck.color || (deck.cards[0] ? cardColor(deck.cards[0].card) : "");
+              return <article className="deck-card" key={deck.id} data-energy={color || undefined}>
                 <Link className="deck-card__cover" href={`/decks/new?id=${encodeURIComponent(deck.id)}&series=${deck.seriesCode}`} prefetch={false} aria-label={`编辑${deck.name}`}>
                   {deck.cards.slice(0, 4).map((item, index) => (
-                    <img key={`${item.card.image}-${index}`} src={cardImageUrl(item.card)} alt="" decoding="async" style={{ "--deck-card-index": index } as CSSProperties} />
+                    <img key={`${item.card.image}-${index}`} src={cardThumbnailUrl(item.card)} alt="" loading="lazy" decoding="async" />
                   ))}
                 </Link>
                 <div className="deck-card__body">
+                  {color && <EnergyToken code={color} />}
                   <div><h2>{deck.name}</h2><p>{deck.seriesName} · {deckCardCount(deck)} / 50 张</p></div>
-                  <button className="button button--danger" type="button" onClick={() => removeDeck(deck.id)}>删除</button>
+                  <button className="text-button text-button--danger" type="button" onClick={() => removeDeck(deck.id)}>删除</button>
                 </div>
-              </article>
-            ))}
+              </article>;
+            })}
           </div>
         ) : (
           <div className="placeholder"><h2>{query ? "暂无符合条件的牌组" : "暂无牌组"}</h2></div>

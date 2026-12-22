@@ -116,10 +116,6 @@ test("server-renders the UPTCG homepage without the banner carousel", async () =
   assert.match(html, /href="\/settings"/);
   assert.match(html, /296<small>張<\/small>/);
   assert.match(html, /class="work-theme-root"/);
-  assert.match(html, /data-liquid-glass="regular"/);
-  assert.match(html, /class="liquid-material" aria-hidden="true"/);
-  assert.match(html, /class="liquid-material__backdrop"/);
-  assert.match(html, /class="liquid-material__rim"/);
   assert.match(html, /aria-current="page"/);
   assert.match(html, /我的收集/);
   assert.match(html, /規則與禁卡/);
@@ -163,7 +159,7 @@ test("server-renders the locally cached official card catalog", async () => {
   assert.match(html, /3 个产品 · 173 张/);
   assert.match(html, /2 个产品 · 122 张/);
   assert.match(html, /\/assets\/series\/small\/EVA\.webp/);
-  assert.match(html, /src="\/api\/series-cover\?code=NEW"/, "a new work shows its cover, not a card");
+  assert.match(html, /src="\/api\/series-cover\?code=NEW&amp;size=small"/, "a new work shows its cover, not a card");
   assert.doesNotMatch(html, /src="[^"]*UA60BT_NEW-1-001/);
   assert.match(html, /新規作品タイトル/);
   assert.match(html, /UNION ARENA 官方卡表/);
@@ -186,7 +182,7 @@ test("server-renders the official rules and current restriction table", async ()
   assert.match(html, /SAO-2-029/);
   assert.match(html, /2026\.04\.01/);
   assert.match(html, /禁限卡公告/);
-  assert.match(html, /src="\/api\/card-image\?url=https%3A%2F%2Fwww\.unionarena-tcg\.com%2Fjp%2Fimages%2Fcardlist%2Fcard%2FUA44BT_EVA-1-051\.png"/);
+  assert.match(html, /src="\/api\/card-image\?url=https%3A%2F%2Fwww\.unionarena-tcg\.com%2Fjp%2Fimages%2Fcardlist%2Fcard%2FUA44BT_EVA-1-051\.png&amp;size=small"/);
   assert.doesNotMatch(html, /src="\/cards\/ua44bt\/UA44BT_EVA-1-051\.png"/);
 });
 
@@ -209,6 +205,23 @@ test("card image proxy streams official images and lets browsers keep them", asy
   assert.match(response.headers.get("cache-control"), /^public, max-age=\d+$/);
   assert.equal(response.headers.get("content-type"), "image/png");
   assert.deepEqual([...new Uint8Array(await response.arrayBuffer())], [137, 80, 78, 71]);
+});
+
+test("card image proxy tries once more when the connection fails", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  let failures = 1;
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests += 1;
+    if (failures-- > 0) throw new TypeError("fetch failed");
+    return new Response(new Uint8Array([137]), { headers: { "content-type": "image/png" } });
+  };
+  const path = `/api/card-image?url=${encodeURIComponent("https://www.unionarena-tcg.com/jp/images/cardlist/card/A.png")}`;
+  assert.equal((await render(path)).status, 200);
+  failures = 5;
+  assert.equal((await render(path)).status, 502);
+  assert.equal(requests, 4);
 });
 
 test("card image proxy rejects non-official URLs", async () => {
@@ -239,7 +252,7 @@ test("covers of new works come from the official product pages", async (t) => {
   published = "";
   const missing = await render("/api/series-cover?code=NEW");
   assert.equal(missing.status, 302);
-  assert.equal(missing.headers.get("location"), "/assets/union-arena.png");
+  assert.equal(missing.headers.get("location"), "/assets/no-cover.webp");
 
   requested.length = 0;
   for (const code of ["", "../x", "a/b"]) {

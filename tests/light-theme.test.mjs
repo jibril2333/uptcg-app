@@ -15,21 +15,27 @@ test("shared CSS declares a light scheme with readable text", async () => {
   assert.match(css, /color-scheme: light/);
   assert.doesNotMatch(css, /color-scheme: dark/);
   const token = (name) => css.match(new RegExp(`--${name}: (#[\\da-f]{6})`, "i"))[1];
-  for (const name of ["text", "muted"]) {
-    const contrast = (luminance(token("bg")) + 0.05) / (luminance(token(name)) + 0.05);
-    assert.ok(contrast >= 4.5, `--${name} contrast is ${contrast.toFixed(2)}`);
+  for (const surface of ["paper", "ground"]) for (const name of ["text", "muted"]) {
+    const contrast = (luminance(token(surface)) + 0.05) / (luminance(token(name)) + 0.05);
+    assert.ok(contrast >= 4.5, `--${name} on --${surface} is ${contrast.toFixed(2)}`);
   }
 });
 
-test("glass has a blur where refraction is unavailable, and solid accessible surfaces", async () => {
-  const css = await read("liquid-glass.css");
-  assert.match(css, /-webkit-backdrop-filter: blur\(var\(--glass-frost\)\)/);
-  assert.match(css, /backdrop-filter: var\(--glass-refraction, blur\(var\(--glass-frost\)\)\)/);
+test("the letters of the energy tokens are readable", async () => {
+  const css = await read("globals.css");
+  const tokens = [...css.matchAll(/\[data-energy="(.)"\] \{ --energy: (#[\da-f]{6});(?: --energy-ink: (#[\da-f]{6});)? \}/gi)];
+  assert.equal(tokens.length, 5);
+  for (const [, code, fill, ink = "#ffffff"] of tokens) {
+    const [low, high] = [luminance(fill), luminance(ink)].sort((x, y) => x - y);
+    assert.ok((high + 0.05) / (low + 0.05) >= 4.5, code);
+  }
+});
+
+test("the interface stays cheap to paint and respects accessibility settings", async () => {
+  const css = await read("globals.css");
+  assert.doesNotMatch(css, /backdrop-filter|mix-blend-mode|blur\(/);
   assert.match(css, /prefers-reduced-motion: reduce/);
-  assert.match(css, /prefers-reduced-transparency: reduce/);
-  assert.match(css, /prefers-contrast: more/);
   assert.match(css, /forced-colors: active/);
-  assert.match(css, /background: Canvas !important/);
 });
 
 test("every bundled series cover has a small version", async () => {
@@ -42,6 +48,6 @@ test("every bundled series cover has a small version", async () => {
     assert.match(small, /\/small\/.*\.webp$/);
     await access(new URL(`../public${small}`, import.meta.url));
   }
-  const official = "/api/card-image?url=x";
-  assert.equal(smallCover(official), official);
+  const official = "/api/series-cover?code=NEW";
+  assert.equal(smallCover(official), `${official}&size=small`);
 });

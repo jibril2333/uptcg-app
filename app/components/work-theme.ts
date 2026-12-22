@@ -19,11 +19,6 @@ export function workTheme(workCode = "", cardColor = "") {
   const hue = code ? cardHue ?? workHue ?? hash : 210;
   return {
     "--work-accent": `hsl(${hue} 55% 27%)`,
-    "--work-fill": `hsl(${hue} 65% 82%)`,
-    "--work-accent-ink": "#102030",
     "--work-light": `hsl(${hue} 62% 88%)`,
-    "--work-ambient": `hsl(${hue} 85% 74%)`,
-    "--work-ambient-secondary": `hsl(${(hue + 62) % 360} 80% 80%)`,
-    "--work-ambient-tertiary": `hsl(${(hue + 310) % 360} 82% 82%)`,
   };
 }

@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cardImageUrl } from "../card-image";
+import { cardImageUrl, cardThumbnailUrl } from "../card-image";
 import type { UaCard } from "../cards/CardCatalog";
-import { GlassSurface } from "./GlassSurface";
+import { EnergyValue } from "./energy";
 import { Icon } from "./Icon";
 import { useSheetDrag } from "./sheet-drag";
 
 /** Matches the `sink` animation. */
-const CLOSING_TIME = 270;
+const CLOSING_TIME = 160;
 
 export function CardDetail({ card, onClose: onClosed }: { card: UaCard; onClose: () => void }) {
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -38,11 +38,11 @@ export function CardDetail({ card, onClose: onClosed }: { card: UaCard; onClose:
   }, [onClose]);
 
   const facts = [
-    ["颜色 / 能量", card.needEnergy],
+    ["颜色 / 能量", <EnergyValue key="energy" value={card.needEnergy} />],
     ["AP", card.ap],
     ["BP", card.bp],
     ["类型", card.category],
-  ];
+  ] as const;
   const details = [
     ["特征", card.attributes],
     ["产生能量", card.generatedEnergy?.join(" · ")],
@@ -52,7 +52,7 @@ export function CardDetail({ card, onClose: onClosed }: { card: UaCard; onClose:
 
   return (
     <div className="sheet-backdrop" data-closing={isClosing || undefined} role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose(); }}>
-      <GlassSurface><section
+      <section
         ref={sheet}
         className="card-sheet"
         role="dialog"
@@ -60,7 +60,7 @@ export function CardDetail({ card, onClose: onClosed }: { card: UaCard; onClose:
         aria-labelledby="card-sheet-title"
       >
         <div className="card-sheet__scroll">
-          <div className="card-sheet__image"><img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} /></div>
+          <div className="card-sheet__image"><img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} width="600" height="838" style={{ backgroundImage: `url("${cardThumbnailUrl(card)}")` }} /></div>
           <div className="card-sheet__content">
             <p className="card-sheet__number">{card.cardNo} · {card.rarity || "-"}</p>
             <h2 id="card-sheet-title">{card.name}</h2>
@@ -75,7 +75,7 @@ export function CardDetail({ card, onClose: onClosed }: { card: UaCard; onClose:
           </div>
         </div>
         <button ref={closeButton} className="card-sheet__close round-button" type="button" aria-label="关闭卡牌详情" onClick={onClose}><Icon name="close" /></button>
-      </section></GlassSurface>
+      </section>
     </div>
   );
 }

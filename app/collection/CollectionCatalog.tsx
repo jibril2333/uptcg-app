@@ -2,12 +2,13 @@
 
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { CardDetail } from "../components/CardDetail";
-import { FilterBar, FilterSelect, FilterToggle, GlassBar } from "../components/FilterBar";
+import { EnergyChoice } from "../components/energy";
+import { FilterBar, FilterSelect, FilterToggle } from "../components/FilterBar";
 import { SeriesHero, SeriesPicker } from "../components/SeriesHero";
 import { useSelectedWork } from "../components/work-selection";
 import { useWorkTheme } from "../components/WorkTheme";
 import type { UaCard, UaWork } from "../cards/CardCatalog";
-import { CardGrid, CardImage } from "../cards/CardGrid";
+import { CardGrid, CardImage, CardNumber } from "../cards/CardGrid";
 import { cardColor, searchText, unique } from "../cards/card-search";
 import { loadCards } from "../cards/card-source";
 import { loadCollection, storeCollectionEntry, type CollectionEntries, type CollectionEntry } from "./collection-storage";
@@ -21,18 +22,15 @@ const CollectionCard = memo(function CollectionCard({ card, count, onCount, onSe
   onSelect: (card: UaCard) => void;
 }) {
   return (
-    <article className={`card card--collectable${count ? " is-owned" : ""}`} data-scene-faded={count ? undefined : ""}>
-      <div className="card__image">
-        <button type="button" onClick={() => onSelect(card)} aria-label={`查看${card.name}卡牌详情`}><CardImage card={card} /></button>
-        {card.rarity && <span className="card__badge">{card.rarity}</span>}
-        <div className="stepper" role="group" aria-label={`${card.name}拥有数量`}>
-          <button type="button" disabled={!count} onClick={() => onCount(card, count - 1)} aria-label={`减少一张${card.name}`}>−</button>
-          <input type="number" min="0" max="99" inputMode="numeric" value={count} onChange={(event) => onCount(card, Number.parseInt(event.target.value || "0", 10))} aria-label={`${card.name}数量`} />
-          <button type="button" onClick={() => onCount(card, count + 1)} aria-label={`增加一张${card.name}`}>＋</button>
-        </div>
+    <article className={`card card--collectable${count ? " is-owned" : ""}`}>
+      <button className="card__image" type="button" onClick={() => onSelect(card)} aria-label={`查看${card.name}卡牌详情`}><CardImage card={card} /></button>
+      <div className="stepper" role="group" aria-label={`${card.name}拥有数量`}>
+        <button type="button" disabled={!count} onClick={() => onCount(card, count - 1)} aria-label={`减少一张${card.name}`}>−</button>
+        <input type="number" min="0" max="99" inputMode="numeric" value={count} onChange={(event) => onCount(card, Number.parseInt(event.target.value || "0", 10))} aria-label={`${card.name}数量`} />
+        <button type="button" onClick={() => onCount(card, count + 1)} aria-label={`增加一张${card.name}`}>＋</button>
       </div>
       <strong>{card.name}</strong>
-      <small>{card.cardNo}</small>
+      <CardNumber card={card} />
     </article>
   );
 });
@@ -40,7 +38,7 @@ const CollectionCard = memo(function CollectionCard({ card, count, onCount, onSe
 export function CollectionCatalog({ works }: { works: UaWork[] }) {
   const { close, open, work: activeWork } = useSelectedWork(works);
   const [entries, setEntries] = useState<CollectionEntries>({});
-  useWorkTheme(activeWork?.code, undefined, activeWork?.image);
+  useWorkTheme(activeWork?.code);
   const collectionItems = useMemo(() => Object.values(entries).filter((entry) => entry.count > 0), [entries]);
   const totalCopies = useMemo(() => collectionItems.reduce((total, entry) => total + entry.count, 0), [collectionItems]);
   const collectionByWork = useMemo(() => {
@@ -93,7 +91,7 @@ export function CollectionCatalog({ works }: { works: UaWork[] }) {
 
 function WorkCollection({ entries, onBack, owned, setEntries, work }: {
   entries: CollectionEntries;
-  onBack: (cover: Element | null) => void;
+  onBack: () => void;
   owned: { copies: number; kinds: number };
   setEntries: (entries: CollectionEntries) => void;
   work: UaWork;
@@ -175,14 +173,14 @@ function WorkCollection({ entries, onBack, owned, setEntries, work }: {
         <span><strong>{owned.copies}</strong> 张</span>
       </SeriesHero>
 
-      <GlassBar>
+      <div className="toolbar">
         <FilterBar query={query} setQuery={setQuery} placeholder="卡名、编号或效果" isFiltered={isFiltered} onReset={resetFilters}>
+          <EnergyChoice canClear available={colorOptions} value={color} onChange={(code) => setColor(code || "all")} />
           <FilterSelect label="稀有度" allLabel="全部稀有度" options={rarityOptions} value={rarity} onChange={setRarity} />
-          <FilterSelect label="颜色" allLabel="全部颜色" options={colorOptions} value={color} onChange={setColor} />
           <FilterSelect label="卡牌类型" allLabel="全部类型" options={categoryOptions} value={category} onChange={setCategory} />
           <FilterToggle checked={ownedOnly} onChange={setOwnedOnly}>已拥有</FilterToggle>
         </FilterBar>
-      </GlassBar>
+      </div>
 
       <section className="card-area" aria-label={`${work.name}收藏目录`}>
         {isLoading ? (

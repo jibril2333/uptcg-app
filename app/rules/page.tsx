@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { thumbnail } from "../card-image";
 import { Icon } from "../components/Icon";
 import {
   liftedRestrictions,
@@ -79,7 +80,7 @@ export default function RulesPage() {
           <div className="group">
             {restrictedCards.map((card) => (
               <a className="row row--card" href={officialCardUrl(card.fullCardNo)} key={card.fullCardNo} target="_blank" rel="noreferrer">
-                <img src={card.image} alt="" loading="lazy" />
+                <img src={thumbnail(card.image)} alt="" loading="lazy" decoding="async" />
                 <span>{card.name}<small>{card.shortCardNo} · {card.seriesName} · {displayDate(card.effectiveDate)}</small></span>
                 <output>限制 {card.limit} 张</output>
               </a>

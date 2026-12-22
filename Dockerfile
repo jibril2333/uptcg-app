@@ -32,6 +32,11 @@ LABEL org.opencontainers.image.source="https://github.com/jibril2333/uptcg-app"
 LABEL org.opencontainers.image.revision=${GIT_SHA}
 
 COPY --from=build --chown=node:node /app/dist ./dist
+# Reduces images from the official site; everything else is bundled in dist.
+COPY --from=build --chown=node:node /app/node_modules/sharp ./node_modules/sharp
+COPY --from=build --chown=node:node /app/node_modules/@img ./node_modules/@img
+COPY --from=build --chown=node:node /app/node_modules/detect-libc ./node_modules/detect-libc
+COPY --chown=node:node scripts/thumbnail.mjs ./scripts/thumbnail.mjs
 COPY --chown=node:node scripts/card-update-manager.mjs ./scripts/card-update-manager.mjs
 COPY --chown=node:node scripts/ntfy-manager.mjs ./scripts/ntfy-manager.mjs
 COPY --chown=node:node scripts/serve-local.mjs ./scripts/serve-local.mjs

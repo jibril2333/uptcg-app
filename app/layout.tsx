@@ -5,7 +5,6 @@ import { SiteNavigation } from "./components/SiteNavigation";
 import { WorkThemeProvider } from "./components/WorkTheme";
 import { series } from "./series-data";
 import "./globals.css";
-import "./liquid-glass.css";
 
 export const metadata: Metadata = {
   title: "UPTCG｜Union Arena 中文組牌工具",
@@ -17,7 +16,7 @@ export const metadata: Metadata = {
   },
 };
 
-// Content runs under the status bar and home indicator, like the glass above it.
+// The tab bar reaches the lower edge of the screen, beneath the home indicator.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

@@ -5,8 +5,8 @@ function invalidImageRequest() {
   return Response.json({ error: "invalid_image_url" }, { status: 400 });
 }
 
-export async function GET(request: Request) {
-  const source = new URL(request.url).searchParams.get("url");
+export async function GET(incoming: Request) {
+  const source = new URL(incoming.url).searchParams.get("url");
   if (!source) return invalidImageRequest();
 
   let imageUrl: URL;
@@ -20,15 +20,18 @@ export async function GET(request: Request) {
     return invalidImageRequest();
   }
 
+  const request = () => fetch(imageUrl, {
+    headers: {
+      Accept: "image/avif,image/webp,image/png,image/*",
+      "User-Agent": "UPTCG/1.0",
+    },
+    redirect: "error",
+    signal: AbortSignal.timeout(20_000),
+  });
+
   try {
-    const upstream = await fetch(imageUrl, {
-      headers: {
-        Accept: "image/avif,image/webp,image/png,image/*",
-        "User-Agent": "UPTCG/1.0",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(20_000),
-    });
+    // The official site drops a connection now and then; a second try succeeds.
+    const upstream = await request().catch(request);
     const contentType = upstream.headers.get("content-type") || "";
     if (!upstream.ok || !contentType.startsWith("image/")) {
       return Response.json({ error: "image_unavailable" }, { status: 502 });
