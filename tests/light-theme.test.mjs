@@ -21,14 +21,29 @@ test("shared CSS declares a light scheme with readable text", async () => {
   }
 });
 
-test("the letters of the energy tokens are readable", async () => {
+test("text is readable on every color and its pale versions", async () => {
+  const { contrast, palette } = await import("../app/components/palette.ts");
   const css = await read("globals.css");
-  const tokens = [...css.matchAll(/\[data-energy="(.)"\] \{ --energy: (#[\da-f]{6});(?: --energy-ink: (#[\da-f]{6});)? \}/gi)];
-  assert.equal(tokens.length, 5);
-  for (const [, code, fill, ink = "#ffffff"] of tokens) {
-    const [low, high] = [luminance(fill), luminance(ink)].sort((x, y) => x - y);
-    assert.ok((high + 0.05) / (low + 0.05) >= 4.5, code);
+  const [text, muted] = ["text", "muted"].map((name) => css.match(new RegExp(`--${name}: (#[\\da-f]{6})`, "i"))[1]);
+  for (let hue = 0; hue < 360; hue++) {
+    const colors = palette(hue);
+    const pairs = [
+      ["--on-fill", colors["--on-fill"], "--fill"], ["--accent", colors["--accent"], "--soft"], ["--accent", colors["--accent"], "--tint"],
+      ["--text", text, "--soft"], ["--muted", muted, "--soft"], ["--muted", muted, "--tint"],
+    ];
+    for (const [name, ink, surface] of pairs) {
+      const value = contrast(ink, colors[surface]);
+      assert.ok(value >= 4.5, `${name} on ${surface} at hue ${hue} is ${value.toFixed(2)}`);
+    }
   }
+});
+
+test("every section has its own color", async () => {
+  const { palette, sectionOf, SECTION_HUES } = await import("../app/components/palette.ts");
+  assert.equal(new Set(Object.values(SECTION_HUES).map((hue) => palette(hue)["--fill"])).size, Object.keys(SECTION_HUES).length);
+  assert.equal(sectionOf("/"), "home");
+  assert.equal(sectionOf("/decks/new"), "decks");
+  assert.equal(sectionOf("/constructor"), "home");
 });
 
 test("the interface stays cheap to paint and respects accessibility settings", async () => {

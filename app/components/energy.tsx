@@ -1,3 +1,5 @@
+import { ENERGY_HUES, fillOf } from "./palette";
+
 /** The five card colors, in the order of the official card list. */
 export const ENERGIES = [
   { code: "赤", label: "红色" },
@@ -12,7 +14,20 @@ export function energyLabel(code: string) {
 }
 
 export function EnergyToken({ code }: { code: string }) {
-  return code ? <i className="energy" data-energy={code} aria-hidden="true">{code}</i> : null;
+  return code ? <i className="energy" style={energyFill(code)} aria-hidden="true">{code}</i> : null;
+}
+
+export function energyFill(code: string) {
+  return Object.hasOwn(ENERGY_HUES, code) ? fillOf(ENERGY_HUES[code]) : undefined;
+}
+
+/** Hue by rarity; common cards stay grey. */
+const RARITY_HUES: Record<string, number> = { U: 152, R: 258, SR: 88, AP: 190 };
+
+/** Rarity as a colored label. Parallel cards carry stars after the letters. */
+export function Rarity({ value }: { value: string }) {
+  const base = value.replace(/★/g, "");
+  return <b className="rarity" style={base === "C" ? undefined : fillOf(RARITY_HUES[base] ?? 355)}>{value}</b>;
 }
 
 /** An energy value such as 赤3, with its color shown as a token. */

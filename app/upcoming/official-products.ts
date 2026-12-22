@@ -9,6 +9,8 @@ export type OfficialProduct = {
   /** Address below the product directory, such as boosters/icg-1. */
   path: string;
   price: string;
+  /** Code of the work, such as ICG. */
+  workCode: string;
 };
 
 /** What only the page of a product tells. */
@@ -56,7 +58,7 @@ function containsCards(path: string) {
 
 export function parseProductList(html: string): OfficialProduct[] {
   const products: OfficialProduct[] = [];
-  for (const [, item] of html.matchAll(/<li class="productsDetail"[^>]*>([\s\S]*?)<\/li>/g)) {
+  for (const [, attributes, item] of html.matchAll(/<li class="productsDetail"([^>]*)>([\s\S]*?)<\/li>/g)) {
     const path = item.match(/href="(?:\.\/|\/(?:jp|tc)\/products\/)?([^"]+?)\.php"/)?.[1] ?? "";
     if (!isProductPath(path) || !containsCards(path)) continue;
     const field = (name: string) => item.match(new RegExp(`class="${name}">\\s*(?:<span[^>]*>[^<]*</span>)?([\\s\\S]*?)</dd>`))?.[1];
@@ -69,6 +71,7 @@ export function parseProductList(html: string): OfficialProduct[] {
       name: text(rest.join(" ")) || text(first),
       path,
       price: text(field("productsPrice")).match(/([\d,]+)円/)?.[1] ?? "",
+      workCode: attributes.match(/data-tags="[^"]*?\b([A-Z][A-Z0-9]{2,4})\b/)?.[1] ?? "",
     });
   }
   return products;

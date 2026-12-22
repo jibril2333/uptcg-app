@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { cardThumbnailUrl } from "../card-image";
 import { cardColor } from "../cards/card-search";
-import { EnergyToken } from "../components/energy";
+import { energyFill, EnergyToken } from "../components/energy";
 import { Icon } from "../components/Icon";
 import { deckCardCount, loadDecks, storeDecks, type SavedDeck } from "./deck-storage";
 
@@ -62,7 +62,7 @@ export function DeckLibrary() {
           <div className="deck-grid">
             {filteredDecks.map((deck) => {
               const color = deck.color || (deck.cards[0] ? cardColor(deck.cards[0].card) : "");
-              return <article className="deck-card" key={deck.id} data-energy={color || undefined}>
+              return <article className="deck-card" key={deck.id} style={energyFill(color)}>
                 <Link className="deck-card__cover" href={`/decks/new?id=${encodeURIComponent(deck.id)}&series=${deck.seriesCode}`} prefetch={false} aria-label={`编辑${deck.name}`}>
                   {deck.cards.slice(0, 4).map((item, index) => (
                     <img key={`${item.card.image}-${index}`} src={cardThumbnailUrl(item.card)} alt="" loading="lazy" decoding="async" />

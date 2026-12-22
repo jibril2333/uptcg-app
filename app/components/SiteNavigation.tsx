@@ -4,6 +4,7 @@ import "../crypto-fallback";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./Icon";
+import { palette, SECTION_HUES, sectionOf } from "./palette";
 
 const navItems = [
   { id: "home", label: "首頁", href: "/" },
@@ -15,15 +16,11 @@ const navItems = [
   { id: "settings", label: "設定", href: "/settings" },
 ] as const;
 
-function activeItem(pathname: string) {
-  return navItems.find((item) => item.href !== "/" && pathname.startsWith(item.href))?.id ?? "home";
-}
-
 /** A sidebar on wide screens, a tab bar on narrow ones. */
 export function SiteNavigation() {
-  const active = activeItem(usePathname() ?? "/");
+  const active = sectionOf(usePathname() ?? "/");
   const links = (short: boolean) => navItems.map((item) => (
-    <Link aria-current={item.id === active ? "page" : undefined} href={item.href} key={item.id}>
+    <Link aria-current={item.id === active ? "page" : undefined} href={item.href} key={item.id} style={palette(SECTION_HUES[item.id])}>
       <Icon name={item.id} />
       <span>{short && "shortLabel" in item ? item.shortLabel : item.label}</span>
     </Link>

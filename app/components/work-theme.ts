@@ -1,24 +1,31 @@
-const CARD_HUES: Record<string, number> = { 赤: 5, 青: 210, 黄: 44, 緑: 143, 紫: 272 };
-/** The main hue of each cover, so controls match the artwork around them. */
+import { ENERGY_HUES, fillOf, palette, type Palette } from "./palette.ts";
+
+/** Hue of each work, taken from its cover. App presentation colors, not official ones. */
 const WORK_HUES: Record<string, number> = {
-  AND: 327, AOT: 28, ARK: 199, BCV: 357, BLC: 34, BLK: 216, BTR: 3, CGD: 246, CGH: 357, CSM: 0,
-  DST: 21, EVA: 272, FMA: 54, GIM: 7, GMR: 3, GNT: 203, HIQ: 33, HTR: 357, IMS: 2, IYS: 359,
-  JJK: 0, KGD: 0, KGR: 5, KIN: 16, KJ8: 175, KJN: 262, KMR: 357, KMY: 358, MCR: 226, MGS: 36,
-  MHA: 175, MMM: 344, MSS: 348, MST: 36, NGR: 31, NIK: 9, OPM: 353, REZ: 257, RLY: 350, RNK: 35,
-  SAO: 216, SHY: 12, SLG: 220, SMD: 44, SNF: 211, SYN: 226, TKG: 342, TKN: 6, TLR: 338, TOA: 220,
-  TRK: 7, TSK: 204, WBK: 164, YYH: 324,
-  DGM: 208, ICG: 344, IMC: 262, JBA: 276, MOE: 354, STG: 222, TTG: 16, UPD: 6,
+  AND: 240, AOT: 120, ARK: 220, BCV: 90, BLC: 65, BLK: 258, BTR: 350, CGD: 275, CGH: 325, CSM: 27,
+  DGM: 245, DST: 140, EVA: 300, FMA: 110, GIM: 50, GMR: 175, GNT: 215, HIQ: 62, HTR: 145, ICG: 122,
+  IMC: 285, IMS: 230, IYS: 95, JBA: 320, JJK: 290, KGD: 75, KGR: 20, KIN: 35, KJ8: 190, KJN: 295,
+  KMR: 30, KMY: 160, MCR: 165, MGS: 80, MHA: 155, MKR: 205, MMM: 0, MOE: 15, MSS: 345, MST: 70,
+  NGR: 345, NIK: 35, OPM: 25, REZ: 297, RLY: 5, RNK: 50, SAO: 225, SBS: 275, SHS: 230, SHY: 17,
+  SLG: 262, SMD: 92, SNF: 257, STG: 75, SYN: 270, TKG: 325, TKN: 30, TLR: 355, TOA: 205, TRK: 27,
+  TSK: 235, TTG: 40, UNI: 27, UPD: 27, WBK: 162, YYH: 340,
 };
 
-/** App presentation colors, not official franchise brand colors. */
-export function workTheme(workCode = "", cardColor = "") {
+function workHue(workCode: string) {
   const code = /^[a-z0-9-]{1,16}$/i.test(workCode) ? workCode.toUpperCase() : "";
-  const hash = [...code].reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 360, 0);
-  const cardHue = Object.hasOwn(CARD_HUES, cardColor) ? CARD_HUES[cardColor] : undefined;
-  const workHue = Object.hasOwn(WORK_HUES, code) ? WORK_HUES[code] : undefined;
-  const hue = code ? cardHue ?? workHue ?? hash : 210;
-  return {
-    "--work-accent": `hsl(${hue} 55% 27%)`,
-    "--work-light": `hsl(${hue} 62% 88%)`,
-  };
+  if (!code) return undefined;
+  if (Object.hasOwn(WORK_HUES, code)) return WORK_HUES[code];
+  return [...code].reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 360, 0);
+}
+
+/** Colors of an open work. In a deck the color of its cards takes precedence. */
+export function workTheme(workCode = "", cardColor = ""): Palette | undefined {
+  const hue = workHue(workCode);
+  if (hue === undefined) return undefined;
+  return palette(Object.hasOwn(ENERGY_HUES, cardColor) ? ENERGY_HUES[cardColor] : hue);
+}
+
+/** Colors of the tile of a work. */
+export function workFill(workCode: string) {
+  return fillOf(workHue(workCode) ?? 0);
 }

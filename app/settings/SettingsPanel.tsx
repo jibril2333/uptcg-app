@@ -8,6 +8,7 @@ import {
   type CollectionEntry,
 } from "../collection/collection-storage";
 import { storePinnedCodes } from "../components/pinned-series-storage";
+import { fillOf, SECTION_HUES } from "../components/palette";
 import { Icon } from "../components/Icon";
 import { NtfySettingsPanel } from "./NtfySettings";
 
@@ -326,10 +327,10 @@ export function SettingsPanel({
       <section aria-labelledby="settings-data-title">
         <header><h2 id="settings-data-title">数据概览</h2><button className="text-button" type="button" onClick={() => void refreshSnapshot()} disabled={isBusy}>刷新</button></header>
         <div className="tiles" aria-live="polite">
-          <div><span>牌组</span><strong>{stats?.decks ?? "—"}<small>副</small></strong></div>
-          <div><span>收藏种类</span><strong>{stats?.collectionKinds ?? "—"}<small>种</small></strong></div>
-          <div><span>收藏数量</span><strong>{stats?.collectionCopies ?? "—"}<small>张</small></strong></div>
-          <div><span>置顶作品</span><strong>{stats?.pinned ?? "—"}<small>个</small></strong></div>
+          <div style={fillOf(SECTION_HUES.decks)}><span>牌组</span><strong>{stats?.decks ?? "—"}<small>副</small></strong></div>
+          <div style={fillOf(SECTION_HUES.collection)}><span>收藏种类</span><strong>{stats?.collectionKinds ?? "—"}<small>种</small></strong></div>
+          <div style={fillOf(SECTION_HUES.cards)}><span>收藏数量</span><strong>{stats?.collectionCopies ?? "—"}<small>张</small></strong></div>
+          <div style={fillOf(SECTION_HUES.upcoming)}><span>置顶作品</span><strong>{stats?.pinned ?? "—"}<small>个</small></strong></div>
         </div>
       </section>
 

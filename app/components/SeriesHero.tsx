@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { UaWork } from "../cards/CardCatalog";
 import { smallCover } from "../series-data";
 import { Icon } from "./Icon";
+import { workFill } from "./work-theme";
 
 /** Cover of the open work beside its name, on a band in the color of the work. */
 export function SeriesHero({ children, onBack, work }: { children?: ReactNode; onBack: () => void; work: UaWork }) {
@@ -27,7 +28,7 @@ export function SeriesPicker({ describe, onSelect, verb, works }: {
   return (
     <div className="series-picker">
       {works.map((work) => (
-        <button className="series-choice" key={work.code} type="button" onClick={() => onSelect(work)} aria-label={`查看${work.name}${verb}`}>
+        <button className="series-choice" style={workFill(work.code)} key={work.code} type="button" onClick={() => onSelect(work)} aria-label={`查看${work.name}${verb}`}>
           <span className="series-choice__art"><img src={smallCover(work.image)} alt="" loading="lazy" decoding="async" /></span>
           <strong>{work.name}</strong>
           <small>{describe(work)}</small>

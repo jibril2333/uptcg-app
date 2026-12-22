@@ -5,6 +5,7 @@ import { ENERGIES, EnergyChoice, EnergyToken, energyLabel } from "../../componen
 import { FilterBar, FilterSelect, FilterToggle, ProductTabs } from "../../components/FilterBar";
 import { Icon } from "../../components/Icon";
 import { useWorkTheme } from "../../components/WorkTheme";
+import { workFill } from "../../components/work-theme";
 import { smallCover } from "../../series-data";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { UaCard, UaWork } from "../../cards/CardCatalog";
@@ -271,18 +272,19 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       const images = await Promise.all(expanded.map((card) => loadImage(cardImageUrl(card))));
       const canvas = document.createElement("canvas");
       canvas.width = 1680;
-      canvas.height = 1120;
+      canvas.height = 214 + Math.ceil(images.length / 10) * 217;
       const context = canvas.getContext("2d");
       if (!context) throw new Error("canvas");
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, canvas.width, canvas.height);
-      context.fillStyle = "#59616d";
+      const theme = getComputedStyle(document.querySelector(".builder") ?? document.body);
+      context.fillStyle = theme.getPropertyValue("--fill") || "#ffffff";
+      context.fillRect(0, 0, canvas.width, 160);
+      context.fillStyle = theme.getPropertyValue("--on-fill") || "#16191f";
       context.font = "700 28px sans-serif";
       context.fillText("UPTCG · UNION ARENA", 52, 52);
-      context.fillStyle = "#16191f";
       context.font = "800 46px sans-serif";
       context.fillText(deckName.trim() || "我的牌組", 52, 105);
-      context.fillStyle = "#59616d";
       context.font = "22px sans-serif";
       context.fillText(`${activeWork.name} · ${energyLabel(selectedColor)} · ${totalCount}/50 张`, 52, 142);
       const cardWidth = 145;
@@ -320,6 +322,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
                 <button
                   className={`series-choice${work.code === activeWorkCode ? " is-selected" : ""}`}
                   key={work.code}
+                  style={workFill(work.code)}
                   type="button"
                   aria-pressed={work.code === activeWorkCode}
                   onClick={() => selectSetupWork(work.code)}

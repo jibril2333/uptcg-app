@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Rarity } from "../components/energy";
 import { Icon } from "../components/Icon";
+import { workFill } from "../components/work-theme";
 import type { ProductKind, UpcomingProduct } from "./official-products";
 
 const KINDS: Record<ProductKind, string> = { boosters: "補充包", decks: "起始牌組", other: "特別商品" };
@@ -35,7 +37,7 @@ function Product({ product }: { product: UpcomingProduct }) {
         {product.originalName !== product.name && <p className="release-product__original">{product.originalName}</p>}
         <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         {product.rarities.length > 0 && (
-          <ul aria-label="种类">{product.rarities.map(({ count, name }) => <li key={name}><b>{name}</b> {count}</li>)}</ul>
+          <ul aria-label="种类">{product.rarities.map(({ count, name }) => <li key={name}><Rarity value={name} />{count}</li>)}</ul>
         )}
       </div>
     </a>
@@ -72,7 +74,7 @@ export function ReleaseCalendar() {
         <div className="placeholder" role="status"><span className="spinner" /><p>正在读取发售资料</p></div>
       ) : products.length ? (
         [...releases].map(([date, items]) => (
-          <section className="release" key={date}>
+          <section className="release" key={date} style={workFill(items[0].workCode)}>
             <ReleaseDate date={date} daysLeft={items[0].daysLeft} />
             <div>{items.map((product) => <Product key={product.path} product={product} />)}</div>
           </section>

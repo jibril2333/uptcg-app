@@ -1,19 +1,22 @@
 "use client";
 
-import { createContext, useCallback, useContext, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { palette, SECTION_HUES, sectionOf } from "./palette";
 import { workTheme } from "./work-theme";
 
 type ThemeSelection = { workCode?: string; cardColor?: string };
 const ThemeContext = createContext<(value: ThemeSelection) => void>(() => {});
 
-/** Pages are black on white; an open work lends them its main color. */
+/** Pages take the color of their section; an open work replaces it with its own. */
 export function WorkThemeProvider({ children }: { children: ReactNode }) {
   const [selection, setSelection] = useState<ThemeSelection>({});
   const select = useCallback((value: ThemeSelection) => setSelection(value), []);
-  const theme = selection.workCode ? workTheme(selection.workCode, selection.cardColor) : undefined;
+  const section = sectionOf(usePathname() ?? "/");
+  const theme = workTheme(selection.workCode, selection.cardColor) ?? palette(SECTION_HUES[section]);
   return (
     <ThemeContext.Provider value={select}>
-      <div className="work-theme-root" style={theme as CSSProperties}>{children}</div>
+      <div className="work-theme-root" style={theme}>{children}</div>
     </ThemeContext.Provider>
   );
 }

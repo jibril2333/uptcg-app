@@ -23,9 +23,9 @@ test("the official list yields products that contain cards", () => {
     entry({ href: "https://example.com/x.php", title: "外部" }),
   ].join(""));
   assert.deepEqual(products, [
-    { date: "2027-01-15", kind: "boosters", name: "いちご100%", path: "boosters/icg-1", price: "385" },
-    { date: "2027-02-12", kind: "decks", name: "A & B", path: "decks/jba-1", price: "1,650" },
-    { date: "2026-12-11", kind: "other", name: "MHA", path: "other/new_card_selection/mha", price: "" },
+    { date: "2027-01-15", kind: "boosters", name: "いちご100%", path: "boosters/icg-1", price: "385", workCode: "ICG" },
+    { date: "2027-02-12", kind: "decks", name: "A & B", path: "decks/jba-1", price: "1,650", workCode: "ICG" },
+    { date: "2026-12-11", kind: "other", name: "MHA", path: "other/new_card_selection/mha", price: "", workCode: "ICG" },
   ]);
 });
 

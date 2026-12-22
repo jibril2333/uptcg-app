@@ -2,6 +2,7 @@
 
 import { startTransition, useCallback, useState, type ReactNode } from "react";
 import { cardThumbnailUrl } from "../card-image";
+import { Rarity } from "../components/energy";
 import type { UaCard } from "./CardCatalog";
 
 const BATCH = 48;
@@ -13,7 +14,7 @@ export function CardImage({ card }: { card: UaCard }) {
 /** Card number and rarity. The set code gives way first where space is short. */
 export function CardNumber({ card }: { card: UaCard }) {
   const [set, number] = card.cardNo.includes("/") ? card.cardNo.split("/", 2) : ["", card.cardNo];
-  return <small className="card__number"><span>{set && <i>{set}/</i>}{number}</span>{card.rarity && <b>{card.rarity}</b>}</small>;
+  return <small className="card__number"><span>{set && <i>{set}/</i>}{number}</span>{card.rarity && <Rarity value={card.rarity} />}</small>;
 }
 
 /**
