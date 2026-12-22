@@ -61,9 +61,7 @@ Delegate → Codex
 - 禁止自动化直接推送 `main`
 
 `.github/workflows/ci.yml` 只在 GitHub 托管的 Ubuntu runner 上检查 PR。
-当前仓库已有 13 条 lint error，因此 lint 步骤会运行并展示结果，但暂时使用
-`continue-on-error`，强制门禁是包含生产构建的 `npm test`。清理既有 lint
-基线后，应删除 `continue-on-error`，把 lint 升级为强制门禁。
+lint 与包含生产构建的 `npm test` 都是强制门禁。
 
 合并到 `main` 会触发 `.github/workflows/image.yml`：构建镜像并发布到 NAS。
 Codex Cloud 不会部署，因此合并前需要人工审核。

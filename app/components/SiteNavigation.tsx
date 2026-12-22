@@ -1,5 +1,6 @@
 "use client";
 
+import "../crypto-fallback";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { GlassSurface } from "./GlassSurface";
