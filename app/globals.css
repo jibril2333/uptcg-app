@@ -233,7 +233,8 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .deck-card__body { display: flex; align-items: center; gap: 10px; padding: 11px 6px 11px 12px; }
 .deck-card__body > div { min-width: 0; flex: 1; }
 .deck-card h2 { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
-.deck-card p { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.deck-card p { font-size: 13px; line-height: 1.35; }
+.deck-card p > span { white-space: nowrap; }
 .deck-card .text-button { color: inherit; }
 .action-points { margin-top: 40px; }
 .action-points > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }

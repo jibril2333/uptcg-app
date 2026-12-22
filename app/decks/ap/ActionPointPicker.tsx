@@ -66,8 +66,8 @@ export function ActionPointPicker({ works }: { works: CollectionWork[] }) {
       <header className="page-header">
         <h1>添加 AP</h1>
         <p className="stat-line">
-          <span>已拥有 <strong>{owned.length}</strong> 种</span>
-          <span><strong>{owned.reduce((total, entry) => total + entry.count, 0)}</strong> 张</span>
+          <span>已拥有 <strong>{isReady ? owned.length : "-"}</strong> 种</span>
+          <span><strong>{isReady ? owned.reduce((total, entry) => total + entry.count, 0) : "-"}</strong> 张</span>
         </p>
         <div className="page-header__actions"><Link className="button" href="/decks"><Icon name="back" />我的牌組</Link></div>
       </header>

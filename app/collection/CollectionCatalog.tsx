@@ -54,7 +54,7 @@ export function CollectionCatalog({ works }: { works: UaWork[] }) {
     <>
       <header className="page-header">
         <h1>我的收集</h1>
-        <p className="stat-line"><span><strong>{collectionItems.length}</strong> 种</span><span><strong>{totalCopies}</strong> 张</span><span>售价合计 <strong>{formatYen(prices.total(collectionItems))}</strong></span></p>
+        <p className="stat-line"><span><strong>{isReady ? collectionItems.length : "-"}</strong> 种</span><span><strong>{isReady ? totalCopies : "-"}</strong> 张</span><span>售价合计 <strong>{formatYen(isReady ? prices.total(collectionItems) : null)}</strong></span></p>
       </header>
       <SeriesPicker
         works={works}
@@ -62,7 +62,7 @@ export function CollectionCatalog({ works }: { works: UaWork[] }) {
         onSelect={open}
         describe={(work) => {
           const owned = collectionByWork.get(work.code) ?? { copies: 0, kinds: 0 };
-          return `${owned.kinds} 种 · ${owned.copies} 张`;
+          return isReady ? `${owned.kinds} 种 · ${owned.copies} 张` : "- 种 · - 张";
         }}
       />
     </>
@@ -133,9 +133,9 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, wor
   return (
     <>
       <SeriesHero work={work} onBack={onBack}>
-        <span><strong>{owned.kinds}</strong> 种</span>
-        <span><strong>{owned.copies}</strong> 张</span>
-        <span>售价合计 <strong>{formatYen(prices.total(ownedItems))}</strong></span>
+        <span><strong>{isReady ? owned.kinds : "-"}</strong> 种</span>
+        <span><strong>{isReady ? owned.copies : "-"}</strong> 张</span>
+        <span>售价合计 <strong>{formatYen(isReady ? prices.total(ownedItems) : null)}</strong></span>
       </SeriesHero>
 
       <div className="toolbar">

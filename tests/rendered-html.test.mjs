@@ -330,7 +330,9 @@ test("server-renders the local card collection tracker", async () => {
   assert.match(html, /新世紀福音戰士/);
   assert.match(html, /無職轉生/);
   assert.match(html, /新規作品タイトル/);
-  assert.match(html, /0 种 · 0 张/);
+  // Counts are not known before the records are read; a zero would look like an empty collection.
+  assert.match(html, /- 种 · - 张/);
+  assert.doesNotMatch(html, /¥0/);
   assert.match(html, /href="\/collection"/);
   assert.doesNotMatch(html, /只看已拥有/);
   assert.doesNotMatch(html, /aria-label="卡牌产品"/);

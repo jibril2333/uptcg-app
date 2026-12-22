@@ -50,7 +50,7 @@ export function DeckLibrary() {
     <>
       <header className="page-header">
         <h1>我的牌組</h1>
-        <p className="stat-line"><span><strong>{decks.length}</strong> 副</span></p>
+        <p className="stat-line"><span><strong>{isReady ? decks.length : "-"}</strong> 副</span></p>
         <div className="page-header__actions">
           <label className="search-field">
             <Icon name="search" />
@@ -75,7 +75,7 @@ export function DeckLibrary() {
                 </Link>
                 <div className="deck-card__body">
                   {color && <EnergyToken code={color} />}
-                  <div><h2>{deck.name}</h2><p>{deck.seriesName} · {deckCardCount(deck)} / 50 张 · {formatYen(prices.total(deck.cards))}</p></div>
+                  <div><h2>{deck.name}</h2><p>{deck.seriesName} · <span>{deckCardCount(deck)} / 50 张 · {formatYen(prices.total(deck.cards))}</span></p></div>
                   <button className="text-button text-button--danger" type="button" onClick={() => removeDeck(deck.id)}>删除</button>
                 </div>
               </article>;

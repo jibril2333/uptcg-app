@@ -38,8 +38,8 @@ export function ActionPoints() {
       <header>
         <h2 id="action-points-title">我的 AP</h2>
         <p className="stat-line">
-          <span><strong>{owned.length}</strong> 种</span>
-          <span><strong>{owned.reduce((total, entry) => total + entry.count, 0)}</strong> 张</span>
+          <span><strong>{isReady ? owned.length : "-"}</strong> 种</span>
+          <span><strong>{isReady ? owned.reduce((total, entry) => total + entry.count, 0) : "-"}</strong> 张</span>
         </p>
         <Link className="button" href="/decks/ap"><Icon name="plus" />添加 AP</Link>
       </header>
