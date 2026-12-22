@@ -8,6 +8,7 @@ import { Icon } from "./Icon";
 const navItems = [
   { id: "home", label: "首頁", href: "/" },
   { id: "cards", label: "官方卡表", href: "/cards" },
+  { id: "upcoming", label: "發售預定", shortLabel: "預定", href: "/upcoming" },
   { id: "rules", label: "規則與禁卡", shortLabel: "規則", href: "/rules" },
   { id: "decks", label: "我的牌組", href: "/decks" },
   { id: "collection", label: "我的收集", href: "/collection" },

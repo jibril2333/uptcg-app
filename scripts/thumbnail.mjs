@@ -1,5 +1,5 @@
 /** About twice the width at which lists show these images. */
-export const THUMBNAIL_WIDTHS = { "/api/card-image": 400, "/api/series-cover": 720 };
+export const THUMBNAIL_WIDTHS = { "/api/card-image": 400, "/api/product-cover": 1000, "/api/series-cover": 720 };
 
 const sharp = await import("sharp").then((module) => module.default, () => null);
 

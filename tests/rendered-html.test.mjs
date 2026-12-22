@@ -261,6 +261,56 @@ test("covers of new works come from the official product pages", async (t) => {
   assert.deepEqual(requested, [], "invalid codes never reach the official site");
 });
 
+test("the release calendar reads announced products from the official site", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const entry = (path, date, name) => `<li class="productsDetail" data-tags="x"><a href="./${path}.php"><dl>
+    <dt class="productsTit"><span class="js_productsTit">ブースターパック <br>${name}</span></dt>
+    <dd class="productsDate"><span class="productsHeadTit">発売日</span><br>${date}</dd></dl></a></li>`;
+  const pages = {
+    "/jp/products/": entry("boosters/new-1", "2999.01.15", "新作") + entry("boosters/old-1", "2024.01.15", "旧作"),
+    "/tc/products/": entry("boosters/new-1", "2999.01.15", "新作品"),
+    "/jp/products/boosters/new-1.php": "<title>ブースターパック 新作【UA99BT】</title>",
+  };
+  const requested = [];
+  globalThis.fetch = async (input) => {
+    const path = String(input).replace("https://www.unionarena-tcg.com", "");
+    requested.push(path);
+    return pages[path] ? new Response(pages[path], { headers: { "content-type": "text/html" } }) : new Response("", { status: 404 });
+  };
+
+  const response = await render("/api/upcoming");
+  assert.equal(response.status, 200);
+  const { products } = await response.json();
+  assert.deepEqual(products.map(({ name, originalName, path, setCode }) => ({ name, originalName, path, setCode })), [
+    { name: "新作品", originalName: "新作", path: "boosters/new-1", setCode: "UA99BT" },
+  ]);
+  assert.ok(!requested.includes("/jp/products/boosters/old-1.php"), "released products are not looked up");
+
+  globalThis.fetch = async () => { throw new TypeError("fetch failed"); };
+  assert.equal((await render("/api/upcoming")).status, 502);
+
+  const html = await (await render("/upcoming")).text();
+  assert.match(html, /發售預定/);
+  assert.match(html, /href="\/upcoming"/);
+});
+
+test("product covers accept product paths only", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const requested = [];
+  globalThis.fetch = async (input) => {
+    requested.push(String(input));
+    return new Response(new Uint8Array([255, 216]), { headers: { "content-type": "image/jpeg" } });
+  };
+  for (const path of ["", "../secret", "boosters/../../x", "https://example.com/a", "boosters/a?b"]) {
+    assert.equal((await render(`/api/product-cover?path=${encodeURIComponent(path)}`)).status, 400, path);
+  }
+  assert.deepEqual(requested, []);
+  assert.equal((await render("/api/product-cover?path=boosters/icg-1")).status, 200);
+  assert.deepEqual(requested, ["https://www.unionarena-tcg.com/tc/images/products/boosters/icg-1/img_mv.jpg"]);
+});
+
 test("server-renders the local deck library", async () => {
   const response = await render("/decks");
   assert.equal(response.status, 200);
