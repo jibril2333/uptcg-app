@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { cardImageUrl } from "../card-image";
 import { Icon } from "../components/Icon";
@@ -48,7 +49,7 @@ export function DeckLibrary() {
             <Icon name="search" />
             <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="牌组名称或作品" aria-label="搜索牌组" />
           </label>
-          <a className="button button--prominent" href="/decks/new"><Icon name="plus" />新建牌組</a>
+          <Link className="button button--prominent" href="/decks/new"><Icon name="plus" />新建牌組</Link>
         </div>
       </header>
 
@@ -59,11 +60,11 @@ export function DeckLibrary() {
           <div className="deck-grid">
             {filteredDecks.map((deck) => (
               <article className="deck-card" key={deck.id}>
-                <a className="deck-card__cover" href={`/decks/new?id=${encodeURIComponent(deck.id)}&series=${deck.seriesCode}`} aria-label={`编辑${deck.name}`}>
+                <Link className="deck-card__cover" href={`/decks/new?id=${encodeURIComponent(deck.id)}&series=${deck.seriesCode}`} prefetch={false} aria-label={`编辑${deck.name}`}>
                   {deck.cards.slice(0, 4).map((item, index) => (
-                    <img key={`${item.card.image}-${index}`} src={cardImageUrl(item.card)} alt="" style={{ "--deck-card-index": index } as CSSProperties} />
+                    <img key={`${item.card.image}-${index}`} src={cardImageUrl(item.card)} alt="" decoding="async" style={{ "--deck-card-index": index } as CSSProperties} />
                   ))}
-                </a>
+                </Link>
                 <div className="deck-card__body">
                   <div><h2>{deck.name}</h2><p>{deck.seriesName} · {deckCardCount(deck)} / 50 张</p></div>
                   <button className="button button--danger" type="button" onClick={() => removeDeck(deck.id)}>删除</button>

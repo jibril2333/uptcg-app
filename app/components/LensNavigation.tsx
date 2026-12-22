@@ -5,6 +5,7 @@ import { GlassSurface } from "./GlassSurface";
 
 /** Movement in pixels before a press counts as dragging the lens. */
 const DRAG_THRESHOLD = 6;
+const JELLY = "cubic-bezier(.3, .7, .3, 1)";
 
 /**
  * A list of links with one glass lens marking the current page. Pressing lifts
@@ -32,6 +33,26 @@ export function LensNavigation({ activeKey, children, className, label, minimize
     let origin = { x: 0, y: 0 };
     let dragged = false;
     let settle = 0;
+    let last = { x: 0, y: 0, time: 0 };
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+    /** A lens on its way to another link stretches along its path, then settles. */
+    const travel = (link: HTMLAnchorElement | null) => {
+      if (!link || still.matches) return;
+      const dx = Math.abs(link.offsetLeft - Number.parseFloat(marker.style.getPropertyValue("--lens-x") || "0"));
+      const dy = Math.abs(link.offsetTop - Number.parseFloat(marker.style.getPropertyValue("--lens-y") || "0"));
+      const distance = Math.hypot(dx, dy);
+      if (distance < 4) return;
+      const stretch = Math.min(0.3, 0.1 + distance / 900);
+      const flat = 1 - stretch * 0.45;
+      marker.animate(
+        [{ scale: "1 1" }, { scale: dx > dy ? `${1 + stretch} ${flat}` : `${flat} ${1 + stretch}`, offset: 0.32 }, { scale: "1 1" }],
+        { duration: 480, easing: JELLY },
+      );
+    };
+    const magnify = (link: HTMLAnchorElement | null) => {
+      for (const item of links()) item.toggleAttribute("data-magnified", item === link);
+    };
 
     const place = (link: HTMLAnchorElement | null, offset = { x: 0, y: 0 }) => {
       if (!link) return;
@@ -50,7 +71,7 @@ export function LensNavigation({ activeKey, children, className, label, minimize
     const lift = () => { window.clearTimeout(settle); marker.dataset.lifted = "true"; };
     const rest = () => {
       window.clearTimeout(settle);
-      settle = window.setTimeout(() => { delete marker.dataset.lifted; }, 260);
+      settle = window.setTimeout(() => { delete marker.dataset.lifted; magnify(null); }, 260);
     };
 
     const press = (event: PointerEvent) => {
@@ -59,9 +80,12 @@ export function LensNavigation({ activeKey, children, className, label, minimize
       if (nav.hasAttribute("data-minimized")) return;
       pressed = target = link;
       origin = { x: event.clientX, y: event.clientY };
+      last = { ...origin, time: event.timeStamp };
       dragged = false;
       lift();
+      travel(link);
       place(link);
+      magnify(link);
     };
     const drag = (event: PointerEvent) => {
       if (!pressed) return;
@@ -69,20 +93,29 @@ export function LensNavigation({ activeKey, children, className, label, minimize
       dragged = true;
       marker.dataset.dragging = "true";
       target = nearest(event) ?? target;
+      magnify(target);
+      // Speed in pixels per millisecond: a fast lens is long and thin.
+      const elapsed = Math.max(1, event.timeStamp - last.time);
+      const speed = { x: Math.abs(event.clientX - last.x) / elapsed, y: Math.abs(event.clientY - last.y) / elapsed };
+      last = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+      const stretch = Math.min(0.2, Math.max(speed.x, speed.y) * 0.12);
+      const flat = 1 - stretch * 0.5;
+      marker.style.scale = still.matches ? "" : speed.x > speed.y ? `${1 + stretch} ${flat}` : `${flat} ${1 + stretch}`;
       const all = links();
       const first = all[0];
-      const last = all[all.length - 1];
-      if (!first || !last) return;
+      const end = all[all.length - 1];
+      if (!first || !end) return;
       const bounds = nav.getBoundingClientRect();
       const along = (pointer: number, size: number, from: number, to: number) => Math.max(from, Math.min(to, pointer - size / 2));
-      marker.style.setProperty("--lens-x", `${along(event.clientX - bounds.left, marker.offsetWidth, first.offsetLeft, last.offsetLeft)}px`);
-      marker.style.setProperty("--lens-y", `${along(event.clientY - bounds.top, marker.offsetHeight, first.offsetTop, last.offsetTop)}px`);
+      marker.style.setProperty("--lens-x", `${along(event.clientX - bounds.left, marker.offsetWidth, first.offsetLeft, end.offsetLeft)}px`);
+      marker.style.setProperty("--lens-y", `${along(event.clientY - bounds.top, marker.offsetHeight, first.offsetTop, end.offsetTop)}px`);
     };
     const release = (event: PointerEvent) => {
       if (!pressed) return;
       const link = event.type === "pointerup" ? target : current();
       const openLink = dragged && event.type === "pointerup" && link && link !== pressed;
       delete marker.dataset.dragging;
+      marker.style.scale = "";
       place(link);
       pressed = null;
       rest();
@@ -105,6 +138,7 @@ export function LensNavigation({ activeKey, children, className, label, minimize
 
     const observer = new ResizeObserver(() => { if (!pressed) place(current()); });
     observer.observe(nav);
+    if (marker.style.width) travel(current());
     place(current());
     nav.addEventListener("pointerdown", press);
     window.addEventListener("pointermove", drag, { passive: true });

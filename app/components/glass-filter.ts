@@ -1,15 +1,8 @@
-import { bevelFor, createLensPixels, createRimPixels, type LensGeometry } from "./liquid-optics";
+import { bevelFor, createLensPixels, createRimPixels, frostFor, rimSoftness, type GlassVariant, type LensGeometry } from "./liquid-optics";
 
 const svgNS = "http://www.w3.org/2000/svg";
 const MAX_LENS_TEXTURE = 900;
 const lensTextures = new Map<string, { url: string; peak: number }>();
-
-export type GlassVariant = "regular" | "clear";
-
-/** Frost behind the flat middle, in CSS pixels. The rim stays much sharper. */
-const FROST: Record<GlassVariant, number> = { regular: 9, clear: 0.6 };
-
-const RIM_SOFTNESS: Record<GlassVariant, number> = { regular: 1.1, clear: 0.3 };
 
 function svgNode(name: string, attributes: Record<string, string | number>) {
   const node = document.createElementNS(svgNS, name);
@@ -55,8 +48,8 @@ export function updateGlassFilter(filter: SVGFilterElement, geometry: LensGeomet
 
   const nodes = [
     svgNode("feImage", { href: texture.url, x: 0, y: 0, width, height, preserveAspectRatio: "none", result: "texture" }),
-    svgNode("feGaussianBlur", { in: "SourceGraphic", stdDeviation: FROST[variant], edgeMode: "duplicate", result: "frosted" }),
-    svgNode("feGaussianBlur", { in: "SourceGraphic", stdDeviation: RIM_SOFTNESS[variant], edgeMode: "duplicate", result: "scene" }),
+    svgNode("feGaussianBlur", { in: "SourceGraphic", stdDeviation: frostFor(geometry, variant), edgeMode: "duplicate", result: "frosted" }),
+    svgNode("feGaussianBlur", { in: "SourceGraphic", stdDeviation: rimSoftness(geometry, variant), edgeMode: "duplicate", result: "scene" }),
   ];
 
   // An 8-bit 128 is not exactly one half. Normalize it so the flat middle is

@@ -1,8 +1,26 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { GlassSurface } from "./GlassSurface";
 import { Icon } from "./Icon";
+
+/**
+ * Sticky row of floating controls. While it is stuck, content fades out under
+ * it instead of running sharply into the controls and the status bar.
+ */
+export function GlassBar({ children }: { children: ReactNode }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const edge = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!edge.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      bar.current?.toggleAttribute("data-stuck", !entry.isIntersecting && entry.boundingClientRect.top < 40);
+    }, { rootMargin: "-12px 0px 0px" });
+    observer.observe(edge.current);
+    return () => observer.disconnect();
+  }, []);
+  return <><div ref={edge} aria-hidden="true" /><div ref={bar} className="glass-bar">{children}</div></>;
+}
 
 /** Floating search field. Narrow screens fold the other filters away. */
 export function FilterBar({ children, isFiltered, onReset, placeholder, query, setQuery }: {

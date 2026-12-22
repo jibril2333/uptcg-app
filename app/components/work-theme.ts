@@ -1,5 +1,13 @@
 const CARD_HUES: Record<string, number> = { 赤: 5, 青: 210, 黄: 44, 緑: 143, 紫: 272 };
-const WORK_HUES: Record<string, number> = { EVA: 272, MST: 36 };
+/** The main hue of each bundled cover, so controls match the artwork around them. */
+const WORK_HUES: Record<string, number> = {
+  AND: 327, AOT: 28, ARK: 199, BCV: 357, BLC: 34, BLK: 216, BTR: 3, CGD: 246, CGH: 357, CSM: 0,
+  DST: 21, EVA: 272, FMA: 54, GIM: 7, GMR: 3, GNT: 203, HIQ: 33, HTR: 357, IMS: 2, IYS: 359,
+  JJK: 0, KGD: 0, KGR: 5, KIN: 16, KJ8: 175, KJN: 262, KMR: 357, KMY: 358, MCR: 226, MGS: 36,
+  MHA: 175, MMM: 344, MSS: 348, MST: 36, NGR: 31, NIK: 9, OPM: 353, REZ: 257, RLY: 350, RNK: 35,
+  SAO: 216, SHY: 12, SLG: 220, SMD: 44, SNF: 211, SYN: 226, TKG: 342, TKN: 6, TLR: 338, TOA: 220,
+  TRK: 7, TSK: 204, WBK: 164, YYH: 324,
+};
 
 /** App presentation colors, not official franchise brand colors. */
 export function workTheme(workCode = "", cardColor = "") {

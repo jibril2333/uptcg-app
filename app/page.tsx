@@ -20,7 +20,7 @@ export default function Home() {
   return (
     <main className="main home">
       <section className="home-stage" aria-label="UPTCG 首頁">
-        <div className="home-collage" aria-hidden="true">
+        <div className="home-collage" data-scene-fade="0.62 1" aria-hidden="true">
           <div>
             {series.slice(0, COLLAGE_TILES).map((item) => (
               <img key={item.code} src={smallCover(`/assets/series/${item.code}.${item.ext}`)} alt="" />

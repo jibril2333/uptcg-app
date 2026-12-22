@@ -1,13 +1,28 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cardImageUrl } from "../card-image";
 import type { UaCard } from "../cards/CardCatalog";
 import { GlassSurface } from "./GlassSurface";
 import { Icon } from "./Icon";
+import { useSheetDrag } from "./sheet-drag";
 
-export function CardDetail({ card, onClose }: { card: UaCard; onClose: () => void }) {
+/** Matches the `sink` animation. */
+const CLOSING_TIME = 270;
+
+export function CardDetail({ card, onClose: onClosed }: { card: UaCard; onClose: () => void }) {
   const closeButton = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLElement>(null);
+  const [isClosing, setIsClosing] = useState(false);
+  const onClose = useCallback(() => setIsClosing(true), []);
+  useSheetDrag(sheet, onClose);
+
+  useEffect(() => {
+    if (!isClosing) return;
+    const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(onClosed, isStill ? 0 : CLOSING_TIME);
+    return () => window.clearTimeout(timer);
+  }, [isClosing, onClosed]);
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -36,8 +51,14 @@ export function CardDetail({ card, onClose }: { card: UaCard; onClose: () => voi
   ];
 
   return (
-    <div className="sheet-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose(); }}>
-      <GlassSurface><section className="card-sheet" role="dialog" aria-modal="true" aria-labelledby="card-sheet-title">
+    <div className="sheet-backdrop" data-closing={isClosing || undefined} role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose(); }}>
+      <GlassSurface><section
+        ref={sheet}
+        className="card-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="card-sheet-title"
+      >
         <div className="card-sheet__scroll">
           <div className="card-sheet__image"><img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} /></div>
           <div className="card-sheet__content">

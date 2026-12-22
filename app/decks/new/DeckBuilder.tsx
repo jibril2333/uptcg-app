@@ -1,13 +1,17 @@
 "use client";
 
-import { FilterBar, FilterSelect, FilterToggle } from "../../components/FilterBar";
+import { useRouter } from "next/navigation";
+import { FilterBar, FilterSelect, FilterToggle, GlassBar } from "../../components/FilterBar";
 import { GlassSurface } from "../../components/GlassSurface";
 import { Icon } from "../../components/Icon";
 import { useWorkTheme } from "../../components/WorkTheme";
 import { smallCover } from "../../series-data";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { UaCard, UaWork } from "../../cards/CardCatalog";
 import { cardImageUrl } from "../../card-image";
+import { CardGrid, CardImage } from "../../cards/CardGrid";
+import { cardColor, searchText, unique } from "../../cards/card-search";
+import { loadCards } from "../../cards/card-source";
 import { loadDecks, storeDecks, type SavedDeck, type SavedDeckCard } from "../deck-storage";
 
 const DECK_COLORS = [
@@ -18,13 +22,19 @@ const DECK_COLORS = [
   { code: "紫", label: "紫色", hex: "#9561c7" },
 ];
 
-function unique(values: Array<string | undefined>) {
-  return [...new Set(values.filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "ja"));
-}
-
-function cardColor(card: UaCard) {
-  return card.needEnergy?.match(/^[赤青黄緑紫]/)?.[0] ?? "";
-}
+const BuilderCard = memo(function BuilderCard({ card, onAdd, quantity }: { card: UaCard; onAdd: (card: UaCard) => void; quantity: number }) {
+  return (
+    <button className="card" type="button" onClick={() => onAdd(card)} aria-label={`加入 ${card.name}`}>
+      <span className="card__image">
+        <CardImage card={card} />
+        {quantity > 0 && <span className="card__badge card__badge--count" key={quantity}>×{quantity}</span>}
+        <span className="card__add"><Icon name="plus" /></span>
+      </span>
+      <strong>{card.name}</strong>
+      <small>{card.cardNo} · {card.rarity}</small>
+    </button>
+  );
+});
 
 function colorLabel(code: string) {
   return DECK_COLORS.find((color) => color.code === code)?.label ?? code;
@@ -60,7 +70,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   const [deckEntries, setDeckEntries] = useState<Record<string, SavedDeckCard>>({});
   const [notice, setNotice] = useState("");
   const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const cardCache = useRef(new Map<string, UaCard[]>());
+  const router = useRouter();
 
   const activeWork = works.find((work) => work.code === activeWorkCode);
   useWorkTheme(activeWork?.code, selectedColor, hasStarted ? activeWork?.image : undefined);
@@ -126,50 +136,29 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       setIsLoading(false);
       return;
     }
-    const cached = cardCache.current.get(activeDataset.productKey);
-    if (cached) {
-      setCards(cached);
-      setLoadError("");
-      return;
-    }
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    fetch(activeDataset.dataUrl)
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json() as Promise<{ cards?: UaCard[] }>;
-      })
-      .then((data) => {
-        if (!data.cards?.length) throw new Error("empty");
-        cardCache.current.set(activeDataset.productKey, data.cards);
-        if (!cancelled) setCards(data.cards);
-      })
-      .catch(() => {
-        if (!cancelled) setLoadError("暂时无法读取这个产品的卡牌资料。");
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
+    loadCards([activeDataset])
+      .then((loaded) => { if (!cancelled) setCards(loaded); })
+      .catch(() => { if (!cancelled) setLoadError("暂时无法读取这个产品的卡牌资料。"); })
+      .finally(() => { if (!cancelled) setIsLoading(false); });
     return () => { cancelled = true; };
   }, [activeDataset, hasStarted]);
 
   const categoryOptions = useMemo(() => unique(cards.map((card) => card.category)), [cards]);
   const rarityOptions = useMemo(() => unique(cards.map((card) => card.rarity)), [cards]);
-  const filteredCards = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase("ja");
-    return cards.filter((card) => {
-      const searchable = [card.name, card.ruby, card.cardNo, card.effect].filter(Boolean).join(" ").toLocaleLowerCase("ja");
-      const color = cardColor(card);
-      return (
-        (!needle || searchable.includes(needle)) &&
-        (category === "all" || card.category === category) &&
-        (!color || color === selectedColor) &&
-        (rarity === "all" || card.rarity === rarity) &&
-        (!parallelOnly || card.rarity?.includes("★") || card.imageFileName.includes("_p"))
-      );
-    });
-  }, [cards, category, parallelOnly, query, rarity, selectedColor]);
+  const needle = useDeferredValue(query).trim().toLocaleLowerCase("ja");
+  const filteredCards = useMemo(() => cards.filter((card) => {
+    const color = cardColor(card);
+    return (
+      (!needle || searchText(card).includes(needle)) &&
+      (category === "all" || card.category === category) &&
+      (!color || color === selectedColor) &&
+      (rarity === "all" || card.rarity === rarity) &&
+      (!parallelOnly || card.rarity?.includes("★") || card.imageFileName.includes("_p"))
+    );
+  }), [cards, category, needle, parallelOnly, rarity, selectedColor]);
 
   const energyCurve = useMemo(() => {
     const values = [0, 0, 0, 0, 0, 0];
@@ -188,11 +177,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   };
 
   const selectProduct = (productKey: string) => {
-    if (productKey === activeDataset?.productKey) {
-      const cached = cardCache.current.get(productKey);
-      if (cached?.length) setCards(cached);
-      return;
-    }
+    if (productKey === activeDataset?.productKey) return;
     setActiveProduct(productKey);
     setCards([]);
     resetFilters();
@@ -221,6 +206,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     url.searchParams.set("color", selectedColor);
     url.searchParams.delete("id");
     window.history.replaceState({}, "", url);
+    window.scrollTo(0, 0);
   };
 
   const returnToSetup = () => {
@@ -234,6 +220,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     const url = new URL(window.location.href);
     url.searchParams.delete("id");
     window.history.replaceState({}, "", url);
+    window.scrollTo(0, 0);
   };
 
   const addCard = (card: UaCard) => {
@@ -248,6 +235,11 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     }));
     setNotice(`${card.name} 已加入牌组`);
   };
+
+  // Cards keep one handler, so adding a card renders only that card.
+  const latestAdd = useRef(addCard);
+  useEffect(() => { latestAdd.current = addCard; });
+  const addFromGrid = useCallback((card: UaCard) => latestAdd.current(card), []);
 
   const removeCard = (image: string) => {
     setDeckEntries((current) => {
@@ -277,7 +269,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     try {
       const saved = await loadDecks();
       await storeDecks([deck, ...saved.filter((item) => item.id !== id)]);
-      window.location.href = "/decks";
+      router.push("/decks");
     } catch {
       setNotice("数据库保存失败，请稍后重试。");
     }
@@ -392,8 +384,8 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
           </button>
         </header>
 
-        <div className="glass-bar">
-          <GlassSurface><div className="segmented">
+        <GlassBar>
+          {datasets.length > 1 && <GlassSurface><div className="segmented">
             <div role="tablist" aria-label="卡牌产品">
               {datasets.map((dataset) => {
                 const isActive = dataset.productKey === activeDataset?.productKey;
@@ -404,13 +396,13 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
                 );
               })}
             </div>
-          </div></GlassSurface>
+          </div></GlassSurface>}
           <FilterBar query={query} setQuery={setQuery} placeholder="卡名、编号或效果" isFiltered={isFiltered} onReset={resetFilters}>
             <FilterSelect label="卡牌类型" allLabel="全部类型" options={categoryOptions} value={category} onChange={setCategory} />
             <FilterSelect label="稀有度" allLabel="全部稀有度" options={rarityOptions} value={rarity} onChange={setRarity} />
             <FilterToggle checked={parallelOnly} onChange={setParallelOnly}>平行卡</FilterToggle>
           </FilterBar>
-        </div>
+        </GlassBar>
 
         <div className="card-area">
           {isLoading ? (
@@ -421,22 +413,9 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
             <>
               <p className="result-line">{activeDataset?.setCode} · <strong>{filteredCards.length}</strong> / {cards.length} 张</p>
               {filteredCards.length ? (
-                <div className="card-grid">
-                  {filteredCards.map((card) => {
-                    const quantity = deckEntries[card.image]?.count || 0;
-                    return (
-                      <button className="card" key={card.image} type="button" onClick={() => addCard(card)} aria-label={`加入 ${card.name}`}>
-                        <span className="card__image">
-                          <img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} loading="lazy" />
-                          {quantity > 0 && <span className="card__badge card__badge--count">×{quantity}</span>}
-                          <span className="card__add"><Icon name="plus" /></span>
-                        </span>
-                        <strong>{card.name}</strong>
-                        <small>{card.cardNo} · {card.rarity}</small>
-                      </button>
-                    );
-                  })}
-                </div>
+                <CardGrid cards={filteredCards} listKey={[activeDataset?.productKey, selectedColor, needle, category, rarity, parallelOnly].join("|")}>
+                  {(card) => <BuilderCard card={card} key={card.image} onAdd={addFromGrid} quantity={deckEntries[card.image]?.count || 0} />}
+                </CardGrid>
               ) : (
                 <div className="placeholder"><h2>暂无符合条件的卡牌</h2></div>
               )}

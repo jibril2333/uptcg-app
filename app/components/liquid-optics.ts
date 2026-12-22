@@ -136,3 +136,19 @@ export function createRimPixels(geometry: LensGeometry, density: number, lampAng
   }
   return { columns, rows, pixels };
 }
+
+export type GlassVariant = "regular" | "clear";
+
+/**
+ * Frost behind the flat middle, in CSS pixels. The rim stays much sharper.
+ * Larger pieces are thicker glass: they scatter more, which also keeps busy
+ * artwork from showing through as blotches behind a tall panel.
+ */
+export function frostFor({ width, height }: LensGeometry, variant: GlassVariant) {
+  return variant === "clear" ? 0.6 : Math.max(7, Math.min(24, Math.min(width, height) * 0.11));
+}
+
+/** Blur of the refracted rim: thicker glass scatters more, a lens stays sharp. */
+export function rimSoftness({ width, height }: LensGeometry, variant: GlassVariant) {
+  return variant === "clear" ? 0.3 : Math.max(1.1, Math.min(4.5, Math.min(width, height) * 0.014));
+}

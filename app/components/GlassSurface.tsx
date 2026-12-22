@@ -1,7 +1,9 @@
 "use client";
 
 import { cloneElement, useEffect, useId, useRef, type ReactElement, type ReactNode } from "react";
-import { paintRim, stretchGlassFilter, surfaceGeometry, updateGlassFilter, type GlassVariant } from "./glass-filter";
+import { paintRim, stretchGlassFilter, surfaceGeometry, updateGlassFilter } from "./glass-filter";
+import { frostFor, type GlassVariant } from "./liquid-optics";
+import { addSceneLens } from "./scene-lens";
 
 type SurfaceElement = ReactElement<{ children?: ReactNode; "data-liquid-glass"?: GlassVariant }>;
 
@@ -13,9 +15,9 @@ export function GlassSurface({ children, variant = "regular" }: { children: Surf
 /**
  * Chromium is the only engine that renders SVG filters in backdrop-filter.
  * Safari and Firefox accept the syntax and draw nothing, so CSS.supports alone
- * would leave them without any glass at all.
+ * would leave them without any glass at all. They refract with WebGL instead.
  */
-function rendersRefraction() {
+function filtersBackdrop() {
   return /Chrome|Chromium|Edg\//.test(navigator.userAgent) && CSS.supports("backdrop-filter", 'url("#glass")');
 }
 
@@ -31,9 +33,11 @@ function GlassMaterial({ variant }: { variant: GlassVariant }) {
     if (!layer || !owner || !filter.current || !rim.current) return;
     const definition = filter.current;
     const highlight = rim.current;
+    const backdrop = layer.querySelector(".liquid-material__backdrop")!;
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const solid = matchMedia("(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)");
-    const refracts = rendersRefraction();
+    const refracts = filtersBackdrop();
+    const lens = refracts || variant === "clear" ? null : addSceneLens(owner, backdrop);
     let drawn = "";
     let settle = 0;
     let lightFrame = 0;
@@ -44,11 +48,13 @@ function GlassMaterial({ variant }: { variant: GlassVariant }) {
       const next = `${geometry.width}x${geometry.height}/${geometry.radius}/${solid.matches}`;
       if (next === drawn) return;
       drawn = next;
+      lens?.update(solid.matches ? null : geometry);
       if (solid.matches) {
         layer.style.removeProperty("--glass-refraction");
         return;
       }
       paintRim(highlight, geometry);
+      layer.style.setProperty("--glass-frost", `${frostFor(geometry, variant) * 1.3}px`);
       if (refracts && updateGlassFilter(definition, geometry, variant)) {
         layer.style.setProperty("--glass-refraction", `url("#${id}")`);
       }
@@ -76,6 +82,7 @@ function GlassMaterial({ variant }: { variant: GlassVariant }) {
     owner.addEventListener("pointerdown", light, { passive: true });
     solid.addEventListener("change", draw);
     return () => {
+      lens?.remove();
       observer.disconnect();
       window.clearTimeout(settle);
       cancelAnimationFrame(lightFrame);
