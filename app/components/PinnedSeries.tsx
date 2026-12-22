@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { seriesCover, smallCover, type SeriesItem } from "../series-data";
 import { Icon } from "./Icon";
-import { workFill } from "./work-theme";
+import { workPalette } from "./work-theme";
 import { loadPinnedCodes, storePinnedCodes } from "./pinned-series-storage";
 
 const MAX_PINNED = 10;
 
 function SeriesTile({ item, isPinned, onToggle }: { item: SeriesItem; isPinned: boolean; onToggle: () => void }) {
   return (
-    <article className="series-choice" style={workFill(item.code)}>
+    <article className="series-choice" style={workPalette(item.code)}>
       <Link href={`/cards?series=${item.code}`} prefetch={false} aria-label={`查看 ${item.name} 卡表`}>
         <span className="series-choice__art"><img src={smallCover(seriesCover(item))} alt="" loading="lazy" decoding="async" /></span>
         <strong>{item.name}</strong>

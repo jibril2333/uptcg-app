@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Rarity } from "../components/energy";
 import { Icon } from "../components/Icon";
-import { workFill } from "../components/work-theme";
+import { workPalette } from "../components/work-theme";
 import type { ProductKind, UpcomingProduct } from "./official-products";
 
 const KINDS: Record<ProductKind, string> = { boosters: "補充包", decks: "起始牌組", other: "特別商品" };
@@ -74,7 +74,7 @@ export function ReleaseCalendar() {
         <div className="placeholder" role="status"><span className="spinner" /><p>正在读取发售资料</p></div>
       ) : products.length ? (
         [...releases].map(([date, items]) => (
-          <section className="release" key={date} style={workFill(items[0].workCode)}>
+          <section className="release" key={date} style={workPalette(items[0].workCode)}>
             <ReleaseDate date={date} daysLeft={items[0].daysLeft} />
             <div>{items.map((product) => <Product key={product.path} product={product} />)}</div>
           </section>

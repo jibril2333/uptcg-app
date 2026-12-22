@@ -5,7 +5,7 @@ import { ENERGIES, EnergyChoice, EnergyToken, energyLabel } from "../../componen
 import { FilterBar, FilterSelect, FilterToggle, ProductTabs } from "../../components/FilterBar";
 import { Icon } from "../../components/Icon";
 import { useWorkTheme } from "../../components/WorkTheme";
-import { workFill } from "../../components/work-theme";
+import { workPalette } from "../../components/work-theme";
 import { smallCover } from "../../series-data";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { UaCard, UaWork } from "../../cards/CardCatalog";
@@ -278,9 +278,9 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, canvas.width, canvas.height);
       const theme = getComputedStyle(document.querySelector(".builder") ?? document.body);
-      context.fillStyle = theme.getPropertyValue("--fill") || "#ffffff";
+      context.fillStyle = theme.getPropertyValue("--fill") || "#262b36";
       context.fillRect(0, 0, canvas.width, 160);
-      context.fillStyle = theme.getPropertyValue("--on-fill") || "#16191f";
+      context.fillStyle = "#ffffff";
       context.font = "700 28px sans-serif";
       context.fillText("UPTCG · UNION ARENA", 52, 52);
       context.font = "800 46px sans-serif";
@@ -322,7 +322,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
                 <button
                   className={`series-choice${work.code === activeWorkCode ? " is-selected" : ""}`}
                   key={work.code}
-                  style={workFill(work.code)}
+                  style={workPalette(work.code)}
                   type="button"
                   aria-pressed={work.code === activeWorkCode}
                   onClick={() => selectSetupWork(work.code)}

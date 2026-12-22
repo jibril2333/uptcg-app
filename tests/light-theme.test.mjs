@@ -15,27 +15,37 @@ test("shared CSS declares a light scheme with readable text", async () => {
   assert.match(css, /color-scheme: light/);
   assert.doesNotMatch(css, /color-scheme: dark/);
   const token = (name) => css.match(new RegExp(`--${name}: (#[\\da-f]{6})`, "i"))[1];
-  for (const surface of ["paper", "ground"]) for (const name of ["text", "muted"]) {
+  for (const surface of ["paper", "ground", "field"]) for (const name of ["text", "muted"]) {
     const contrast = (luminance(token(surface)) + 0.05) / (luminance(token(name)) + 0.05);
     assert.ok(contrast >= 4.5, `--${name} on --${surface} is ${contrast.toFixed(2)}`);
   }
 });
 
-test("text is readable on every color and its pale versions", async () => {
+test("text is readable on every shade", async () => {
   const { contrast, palette } = await import("../app/components/palette.ts");
   const css = await read("globals.css");
-  const [text, muted] = ["text", "muted"].map((name) => css.match(new RegExp(`--${name}: (#[\\da-f]{6})`, "i"))[1]);
+  const token = (name) => css.match(new RegExp(`--${name}: (#[\\da-f]{6})`, "i"))[1];
   for (let hue = 0; hue < 360; hue++) {
-    const colors = palette(hue);
+    const shades = palette(hue);
     const pairs = [
-      ["--on-fill", colors["--on-fill"], "--fill"], ["--accent", colors["--accent"], "--soft"], ["--accent", colors["--accent"], "--tint"],
-      ["--text", text, "--soft"], ["--muted", muted, "--soft"], ["--muted", muted, "--tint"],
+      ["white on --fill", "#ffffff", shades["--fill"], 4.5],
+      ...["paper", "ground", "field"].map((surface) => [`--accent on --${surface}`, shades["--accent"], token(surface), 4.5]),
+      ["--accent on --soft", shades["--accent"], shades["--soft"], 4.5],
+      ["--mark on --paper", shades["--mark"], token("paper"), 3],
     ];
-    for (const [name, ink, surface] of pairs) {
-      const value = contrast(ink, colors[surface]);
-      assert.ok(value >= 4.5, `${name} on ${surface} at hue ${hue} is ${value.toFixed(2)}`);
+    for (const [name, first, second, least] of pairs) {
+      const value = contrast(first, second);
+      assert.ok(value >= least, `${name} at hue ${hue} is ${value.toFixed(2)}`);
     }
   }
+});
+
+test("the letters of the energy tokens are readable", async () => {
+  const { contrast } = await import("../app/components/palette.ts");
+  const css = await read("globals.css");
+  const tokens = [...css.matchAll(/\[data-energy="(.)"\] \{ --energy: (#[\da-f]{6});(?: --energy-ink: (#[\da-f]{6});)? \}/gi)];
+  assert.equal(tokens.length, 5);
+  for (const [, code, fill, ink = "#ffffff"] of tokens) assert.ok(contrast(fill, ink) >= 4.5, code);
 });
 
 test("every section has its own color", async () => {

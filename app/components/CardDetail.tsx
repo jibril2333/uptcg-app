@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cardImageUrl, cardThumbnailUrl } from "../card-image";
 import type { UaCard } from "../cards/CardCatalog";
 import { cardColor } from "../cards/card-search";
-import { energyFill, EnergyValue, Rarity } from "./energy";
+import { energyPalette, EnergyValue, Rarity } from "./energy";
 import { Icon } from "./Icon";
 import { useSheetDrag } from "./sheet-drag";
 
@@ -61,7 +61,7 @@ export function CardDetail({ card, onClose: onClosed }: { card: UaCard; onClose:
         aria-labelledby="card-sheet-title"
       >
         <div className="card-sheet__scroll">
-          <div className="card-sheet__image" style={energyFill(cardColor(card))}><img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} width="600" height="838" style={{ backgroundImage: `url("${cardThumbnailUrl(card)}")` }} /></div>
+          <div className="card-sheet__image" style={energyPalette(cardColor(card))}><img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} width="600" height="838" style={{ backgroundImage: `url("${cardThumbnailUrl(card)}")` }} /></div>
           <div className="card-sheet__content">
             <p className="card-sheet__number">{card.cardNo}{card.rarity && <Rarity value={card.rarity} />}</p>
             <h2 id="card-sheet-title">{card.name}</h2>

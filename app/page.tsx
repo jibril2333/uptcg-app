@@ -1,5 +1,4 @@
 import { buildWorks } from "./card-data";
-import { energyFill, ENERGIES } from "./components/energy";
 import { HomeWidgets } from "./components/HomeWidgets";
 import { PinnedSeries } from "./components/PinnedSeries";
 import { series } from "./series-data";
@@ -19,9 +18,7 @@ export default function Home() {
   return (
     <main className="main home">
       <header className="home-header">
-        <h1 className="hand" aria-label="UPTCG">
-          {ENERGIES.map(({ code }, index) => <span key={code} style={energyFill(code)} aria-hidden="true">{"UPTCG"[index]}</span>)}
-        </h1>
+        <h1>UPTCG</h1>
         <HomeWidgets cardCount={cardCount} />
       </header>
       <PinnedSeries items={allSeries} />

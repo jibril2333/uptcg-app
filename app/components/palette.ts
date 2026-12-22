@@ -1,11 +1,7 @@
 import type { CSSProperties } from "react";
 
-type Fill = CSSProperties & Record<"--fill" | "--on-fill" | "--argyle", string>;
-/** Custom properties of one color, ready to be set as an inline style. */
-export type Palette = Fill & Record<"--accent" | "--soft" | "--tint", string>;
-
-const INK = "#16191f";
-const PAPER = "#ffffff";
+/** Shades of one hue as custom properties, ready to be set as an inline style. */
+export type Palette = CSSProperties & Record<"--fill" | "--accent" | "--mark" | "--soft", string>;
 
 /** Linear sRGB of an OKLCH color; components outside 0–1 cannot be displayed. */
 function linearRgb(lightness: number, chroma: number, hue: number) {
@@ -42,52 +38,33 @@ export function contrast(first: string, second: string) {
   return (high + 0.05) / (low + 0.05);
 }
 
-/** Lightness at which each hue looks most vivid: yellow light, blue deep. */
-const LIGHTNESS = [
-  [0, 0.72], [14, 0.68], [27, 0.58], [45, 0.72], [65, 0.79], [88, 0.85], [110, 0.85], [130, 0.8], [152, 0.74],
-  [190, 0.77], [215, 0.75], [240, 0.7], [258, 0.58], [300, 0.58], [320, 0.62], [340, 0.71], [360, 0.72],
-];
-
-function vividLightness(hue: number) {
-  const next = Math.max(LIGHTNESS.findIndex(([position]) => position >= hue), 1);
-  const [[from, low], [to, high]] = [LIGHTNESS[next - 1], LIGHTNESS[next]];
-  return low + (high - low) * (hue - from) / (to - from);
-}
-
 const known = new Map<number, Palette>();
 
-/** A vivid color with everything that goes with it. Text on it is always readable. */
+/**
+ * Deep, muted shades: `--fill` carries white text, `--accent` is for text on
+ * light surfaces, `--mark` for thin lines, `--soft` for quiet surfaces.
+ */
 export function palette(hue: number): Palette {
   const cached = known.get(hue);
   if (cached) return cached;
-  let lightness = vividLightness(hue);
-  const isDeep = lightness < 0.66;
-  const text = isDeep ? PAPER : INK;
-  while (contrast(hex(lightness, 0.2, hue), text) < 4.6) lightness += isDeep ? -0.01 : 0.01;
+  // Yellow and green turn muddy when they are as dark as the other hues.
+  const lift = Math.max(0, 1 - Math.abs(hue - 95) / 60) * 0.05;
   const result: Palette = {
-    "--fill": hex(lightness, 0.2, hue),
-    "--on-fill": text,
-    "--argyle": `var(--argyle-${isDeep ? "dark" : "light"})`,
-    "--accent": hex(0.42, 0.15, hue),
-    "--soft": hex(0.915, 0.055, hue),
-    "--tint": hex(0.968, 0.02, hue),
+    "--fill": hex(0.4 + lift, 0.125, hue),
+    "--accent": hex(0.44 + lift, 0.14, hue),
+    "--mark": hex(0.6 + lift, 0.15, hue),
+    "--soft": hex(0.945, 0.02, hue),
   };
   known.set(hue, result);
   return result;
 }
 
-/** Only the parts a tile needs. */
-export function fillOf(hue: number): Fill {
-  const { "--fill": fill, "--on-fill": onFill, "--argyle": argyle } = palette(hue);
-  return { "--fill": fill, "--on-fill": onFill, "--argyle": argyle };
-}
-
 /** Red, blue, yellow, green and purple, the five colors of the cards. */
 export const ENERGY_HUES: Record<string, number> = { 赤: 27, 青: 258, 黄: 88, 緑: 152, 紫: 300 };
 
-/** Every section of the site has a color of its own. */
+/** Every section of the site has a shade of its own. */
 export const SECTION_HUES = {
-  home: 27, cards: 258, upcoming: 355, rules: 152, decks: 300, collection: 88, settings: 190,
+  home: 18, cards: 258, upcoming: 350, rules: 160, decks: 296, collection: 70, settings: 205,
 };
 
 export type Section = keyof typeof SECTION_HUES;

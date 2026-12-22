@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { thumbnail } from "../card-image";
 import { Icon } from "../components/Icon";
-import { ENERGY_HUES, fillOf } from "../components/palette";
+import { ENERGY_HUES, palette } from "../components/palette";
 import {
   liftedRestrictions,
   restrictedCards,
@@ -26,7 +26,6 @@ const deckRules = [
   { value: "1", unit: "个", label: "作品代码" },
 ];
 
-const tileHues = [ENERGY_HUES.赤, ENERGY_HUES.青, ENERGY_HUES.黄, ENERGY_HUES.紫];
 /** From forbidden to limited to two copies. */
 const limitHues = [ENERGY_HUES.赤, 50, ENERGY_HUES.黄];
 
@@ -70,7 +69,7 @@ export default function RulesPage() {
         <section aria-labelledby="deck-rules-title">
           <header><h2 id="deck-rules-title">牌组构筑</h2></header>
           <div className="tiles">
-            {deckRules.map((rule, index) => <div key={rule.label} style={fillOf(tileHues[index])}><span>{rule.label}</span><strong>{rule.value}<small>{rule.unit}</small></strong></div>)}
+            {deckRules.map((rule) => <div key={rule.label}><span>{rule.label}</span><strong>{rule.value}<small>{rule.unit}</small></strong></div>)}
           </div>
           <dl className="group">
             {ruleNotes.map((rule) => <div className="row row--note" key={rule.title}><dt>{rule.title}</dt><dd>{rule.detail}</dd></div>)}
@@ -80,14 +79,14 @@ export default function RulesPage() {
         <section aria-labelledby="restriction-title">
           <header><h2 id="restriction-title">禁限卡表</h2></header>
           <div className="tiles tiles--three">
-            {limits.map((limit, index) => <div key={limit.label} style={fillOf(limitHues[index])}><span>{limit.label}</span><strong>{limit.count}<small>种</small></strong></div>)}
+            {limits.map((limit, index) => <div key={limit.label} style={palette(limitHues[index])}><span>{limit.label}</span><strong>{limit.count}<small>种</small></strong></div>)}
           </div>
           <div className="group">
             {restrictedCards.map((card) => (
               <a className="row row--card" href={officialCardUrl(card.fullCardNo)} key={card.fullCardNo} target="_blank" rel="noreferrer">
                 <img src={thumbnail(card.image)} alt="" loading="lazy" decoding="async" />
                 <span>{card.name}<small>{card.shortCardNo} · {card.seriesName} · {displayDate(card.effectiveDate)}</small></span>
-                <output className="chip" style={fillOf(limitHues[Number(card.limit)])}>限制 {card.limit} 张</output>
+                <output className="chip" style={palette(limitHues[Number(card.limit)])}>限制 {card.limit} 张</output>
               </a>
             ))}
             {liftedRestrictions.map((card) => (
