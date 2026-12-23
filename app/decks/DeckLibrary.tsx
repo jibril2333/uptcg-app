@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { cardThumbnailUrl } from "../card-image";
-import { cardColor } from "../cards/card-search";
-import { energyPalette, EnergyToken } from "../components/energy";
+import { energyPalette, EnergyTokens } from "../components/energy";
 import { Icon } from "../components/Icon";
 import { formatYen } from "../prices/shop-offers";
 import { useRestrictions } from "../rules/use-restrictions";
 import { ActionPoints } from "./ActionPoints";
+import { deckColors } from "./deck-colors";
 import { DECK_SIZE, exceededLimits } from "./deck-rules";
 import { deckCardCount, loadDecks, storeDecks, type SavedDeck } from "./deck-storage";
 import { useShortage, type CardSources } from "./use-shortage";
@@ -69,16 +69,16 @@ export function DeckLibrary({ sources }: { sources: CardSources }) {
         ) : filteredDecks.length ? (
           <div className="deck-grid">
             {filteredDecks.map((deck) => {
-              const color = deck.color || (deck.cards[0] ? cardColor(deck.cards[0].card) : "");
+              const colors = deckColors(deck.cards).map(({ code }) => code);
               const needed = compare([deck]);
-              return <article className="deck-card" key={deck.id} style={energyPalette(color)}>
+              return <article className="deck-card" key={deck.id} style={energyPalette(colors[0])}>
                 <Link className="deck-card__cover" href={`/decks/new?id=${encodeURIComponent(deck.id)}&series=${deck.seriesCode}`} prefetch={false} aria-label={`编辑${deck.name}`}>
                   {deck.cards.slice(0, 4).map((item, index) => (
                     <img key={`${item.card.image}-${index}`} src={cardThumbnailUrl(item.card)} alt="" loading="lazy" decoding="async" />
                   ))}
                 </Link>
                 <div className="deck-card__body">
-                  {color && <EnergyToken code={color} />}
+                  <EnergyTokens codes={colors} />
                   <div><h2><span>{deck.name}</span>{exceededLimits(deck.cards, limits).length > 0 && <b className="deck-card__alert">超出上限</b>}</h2><p>{deck.seriesName} · <span>{deckCardCount(deck)} / {DECK_SIZE} 张 · {formatYen(prices.total(deck.cards))}</span></p></div>
                   <button className="text-button text-button--danger" type="button" onClick={() => removeDeck(deck.id)}>删除</button>
                 </div>

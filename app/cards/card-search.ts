@@ -4,8 +4,22 @@ export function unique(values: Array<string | undefined>) {
   return [...new Set(values.filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "ja"));
 }
 
-export function cardColor(card: UaCard) {
-  return card.needEnergy?.match(/^[赤青黄緑紫]/)?.[0] ?? "";
+/** Stands in for the color of cards that energy of every color pays for. */
+export const ANY_COLOR = "全";
+
+/** Color of an energy value such as 赤3 or 赤／青／黄／緑／紫4; empty without one. */
+export function energyColor(value = "") {
+  const colors = value.match(/[赤青黄緑紫]/g) ?? [];
+  return colors.length > 1 ? ANY_COLOR : colors[0] ?? "";
+}
+
+export function cardColor(card: Pick<UaCard, "needEnergy">) {
+  return energyColor(card.needEnergy);
+}
+
+/** Whether a card belongs under a color; cards of every color belong under each. */
+export function hasColor(card: Pick<UaCard, "needEnergy">, color: string) {
+  return [color, ANY_COLOR].includes(cardColor(card));
 }
 
 /** Energy a card needs, whatever its color. */

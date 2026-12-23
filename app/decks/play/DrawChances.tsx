@@ -1,19 +1,23 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { UaCard } from "../../cards/CardCatalog";
-import { cardCost } from "../../cards/card-search";
+import { cardColor, cardCost } from "../../cards/card-search";
+import { EnergyValue } from "../../components/energy";
 import { FilterToggle } from "../../components/FilterBar";
 import { cardNumber, triggerName } from "../deck-rules";
 import { chanceToSee, HAND_SIZE } from "./draw";
 
 type Item = { card: UaCard; count: number };
-type Row = { count: number; key: string; label: string; note?: string };
+type Row = { count: number; key: string; label: ReactNode; note?: string };
 
-/** What the rows stand for: single cards, an energy cost or a trigger. */
+/** Energy a card needs, such as 赤0. */
+const energy = (card: UaCard) => `${cardColor(card)}${cardCost(card)}`;
+
+/** What the rows stand for: single cards, an energy cost of one color or a trigger. */
 const groupings = [
   { id: "card", label: "卡牌", row: ({ card }: Item) => ({ key: cardNumber(card), label: card.name, note: cardNumber(card), order: `${cardCost(card)} ${cardNumber(card)}` }) },
-  { id: "energy", label: "能量", row: ({ card }: Item) => ({ key: String(cardCost(card)), label: String(cardCost(card)), note: undefined, order: String(cardCost(card)).padStart(2, "0") }) },
+  { id: "energy", label: "能量", row: ({ card }: Item) => ({ key: energy(card), label: <EnergyValue value={energy(card)} />, note: undefined, order: `${cardCost(card)} ${cardColor(card)}` }) },
   { id: "trigger", label: "触发", row: ({ card }: Item) => ({ key: triggerName(card), label: triggerName(card) || "-", note: undefined, order: triggerName(card) || "~" }) },
 ] as const;
 

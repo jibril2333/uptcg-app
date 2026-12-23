@@ -29,6 +29,7 @@ const limitHues = [ENERGY_HUES.赤, 50, ENERGY_HUES.黄];
 
 const ruleNotes = [
   { title: "作品统一", detail: "以卡号斜线后的作品代码为准，50 张卡必须相同。" },
+  { title: "颜色", detail: "没有限制，一副牌组可以混用多种颜色。" },
   { title: "同一卡号", detail: "以斜线后的编号为准，普通版、平行版与再录版合并计算，最多 4 张。" },
   { title: "触发卡", detail: "特殊（スペシャル）、颜色（カラー）、最终（ファイナル）触发各自合计最多 4 张。" },
   { title: "胜利条件", detail: "对手生命区为 0；或对手牌库为 0，且在开始阶段无法抽牌。" },

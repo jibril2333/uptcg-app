@@ -9,7 +9,7 @@ import { useSelectedWork } from "../components/work-selection";
 import { useWorkTheme } from "../components/WorkTheme";
 import type { UaCard, UaWork } from "../cards/CardCatalog";
 import { CardGrid } from "../cards/CardGrid";
-import { cardColor, searchText, unique } from "../cards/card-search";
+import { cardColor, hasColor, searchText, unique } from "../cards/card-search";
 import { loadCards } from "../cards/card-source";
 import { PriceSource } from "../prices/PriceSource";
 import { formatYen } from "../prices/shop-offers";
@@ -112,7 +112,7 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, wor
   const filteredCards = useMemo(() => cards.filter((card) => (
     (!needle || searchText(card).includes(needle)) &&
     (rarity === "all" || card.rarity === rarity) &&
-    (color === "all" || cardColor(card) === color) &&
+    (color === "all" || hasColor(card, color)) &&
     (category === "all" || card.category === category) &&
     (!ownedEntries || (ownedEntries[card.image]?.count || 0) > 0)
   )), [cards, category, color, needle, ownedEntries, rarity]);

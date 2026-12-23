@@ -156,14 +156,14 @@ function inferWorkCode(cards) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
 }
 
-const COLOR_ORDER = ["赤", "青", "黄", "緑", "紫"];
+/** 全 marks cards that energy of every color pays for. */
+const COLOR_ORDER = ["赤", "青", "黄", "緑", "紫", "全"];
 
 function inferColors(cards) {
-  const found = new Set(
-    cards
-      .map((card) => card.needEnergy?.match(/^[赤青黄緑紫]/)?.[0])
-      .filter(Boolean),
-  );
+  const found = new Set(cards.map((card) => {
+    const colors = card.needEnergy?.match(/[赤青黄緑紫]/g) ?? [];
+    return colors.length > 1 ? "全" : colors[0];
+  }));
   return COLOR_ORDER.filter((color) => found.has(color));
 }
 
@@ -239,7 +239,7 @@ async function persistData(data, productKey) {
 function summaryFromData(data, productKey) {
   return {
     cardCount: data.cardCount,
-    colors: data.colors || inferColors(data.cards),
+    colors: inferColors(data.cards),
     coverImage: data.cards?.[0]?.imageOfficialUrl || data.cards?.[0]?.image,
     dataFile: configuredDataRoot ? `${productKey}.json` : `data/cards/${productKey}.json`,
     dataUrl: `/cards/${productKey}/data.json`,
@@ -304,7 +304,7 @@ async function reuseCachedMixedSeries(catalog, seriesId, listHtml = null) {
       const { productKey, setCode } = mixedProductIdentity(seriesId, workCode);
       const normalized = {
         ...data,
-        colors: data.colors || inferColors(data.cards),
+        colors: inferColors(data.cards),
         productKey,
         seriesId: `${seriesId}-${workCode}`,
         setCode,
@@ -331,7 +331,7 @@ async function reuseCachedSeries(catalog, seriesId, listHtml = null) {
     if (!(await hasCompleteProductData(data, productKey))) return null;
     const normalized = {
       ...data,
-      colors: data.colors || inferColors(data.cards),
+      colors: inferColors(data.cards),
       productKey,
       setCode,
       workCode: data.workCode || inferWorkCode(data.cards),

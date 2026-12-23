@@ -80,7 +80,11 @@ h2 { font-size: 18px; font-weight: 700; line-height: 1.3; }
 [data-energy="黄"] { --energy: #dcae36; --energy-ink: #16191f; }
 [data-energy="緑"] { --energy: #2f7a51; }
 [data-energy="紫"] { --energy: #74499f; }
+[data-energy="全"] { --energy: radial-gradient(circle closest-side, #343a46 74%, transparent 77%), conic-gradient(#bf3a33 20%, #2c66a8 0 40%, #dcae36 0 60%, #2f7a51 0 80%, #74499f 0); }
 .energy { width: 24px; height: 24px; flex: none; display: inline-grid; place-items: center; border-radius: 50%; color: var(--energy-ink, #fff); background: var(--energy); font-size: 12.5px; font-weight: 650; line-height: 1; }
+.energy-set { display: inline-flex; flex: none; }
+.energy-set .energy { box-shadow: 0 0 0 2px var(--fill); }
+.energy-set .energy + .energy { margin-left: -5px; }
 .energy-value { display: inline-flex; align-items: center; gap: 6px; }
 .energy-choice { display: flex; gap: 2px; }
 .energy-choice button { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; }
@@ -292,7 +296,7 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 /* Narrow screens: a bar above the tab bar that opens upwards. */
 .deck-editor { position: fixed; z-index: 35; right: 0; bottom: var(--tab-bar); left: 0; max-height: calc(100dvh - 120px); display: flex; flex-direction: column; background: var(--paper); }
 .deck-editor__handle { min-height: 52px; display: flex; flex: none; align-items: center; gap: 10px; padding: 0 var(--gutter); border: 0; color: #fff; background: var(--fill); text-align: left; }
-.deck-editor__handle > span { min-width: 0; flex: 1; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.deck-editor__handle > span:not(.energy-set) { min-width: 0; flex: 1; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .deck-editor__handle strong { font: 700 18px/1 var(--condensed); }
 .deck-editor[data-open] .deck-editor__handle .icon { rotate: 180deg; }
 .deck-editor__scroll .deck-count { display: none; }
@@ -309,6 +313,8 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .deck-progress i { height: 100%; display: block; background: var(--fill); }
 .deck-facts { display: flex; justify-content: space-between; margin-top: 12px; color: var(--muted); font-size: 13px; }
 .deck-facts strong { margin-left: 2px; color: var(--text); font: 700 18px/1 var(--condensed); }
+.deck-facts--colors { flex-wrap: wrap; justify-content: flex-start; gap: 6px 18px; }
+.deck-facts--colors > span { display: inline-flex; align-items: center; gap: 5px; }
 .deck-exceeded { margin-top: 12px; padding: 9px 12px; border: 1px solid var(--danger); border-radius: 7px; font-size: 13px; }
 .deck-exceeded h3 { color: var(--danger); font-size: 13px; }
 .deck-exceeded p { display: flex; justify-content: space-between; gap: 10px; }
@@ -408,9 +414,9 @@ a.row > .icon { color: var(--muted); }
   .card__number i { display: inline; }
   .card__number { font-size: 14px; }
   .toolbar:has(.product-tabs) { top: 0; }
-  .filter-bar { flex-wrap: nowrap; }
+  .filter-bar .search-field { flex: 1 1 240px; }
   .filter-bar__toggle { display: none; }
-  .filter-bar__options, .filter-bar[data-open] .filter-bar__options { flex: 0 1 auto; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+  .filter-bar__options, .filter-bar[data-open] .filter-bar__options { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .page-header, .home-header { margin-bottom: 28px; }
   .page-header + .toolbar { margin-top: -28px; }
   .home-header { grid-template-columns: auto 1fr; align-items: end; gap: 48px; padding-bottom: 26px; }
@@ -430,10 +436,6 @@ a.row > .icon { color: var(--muted); }
   .card-sheet__image img { width: 100%; }
   .card-sheet__content { padding: 28px 32px 28px 28px; }
   .card-sheet h2 { padding-right: 40px; }
-}
-@media (min-width: 700px) and (max-width: 959px) {
-  .filter-bar { flex-wrap: wrap; }
-  .filter-bar .search-field { flex: 1 1 100%; }
 }
 
 @media (min-width: 960px) {

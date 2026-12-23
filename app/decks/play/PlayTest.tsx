@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { cardThumbnailUrl } from "../../card-image";
 import type { UaCard } from "../../cards/CardCatalog";
-import { cardColor, isActionPoint } from "../../cards/card-search";
+import { isActionPoint } from "../../cards/card-search";
 import { CardDetail } from "../../components/CardDetail";
 import { Icon } from "../../components/Icon";
 import { useWorkTheme } from "../../components/WorkTheme";
+import { deckColors } from "../deck-colors";
 import type { SavedDeck } from "../deck-storage";
 import { useDecks } from "../use-decks";
 import { drawCard, HAND_SIZE, keepHand, LIFE_SIZE, redraw, startGame, type Game } from "./draw";
@@ -18,7 +19,7 @@ type Copy = { card: UaCard; id: string };
 export function PlayTest() {
   const { decks, isReady, requested } = useDecks();
   const deck = decks.find((item) => item.id === requested);
-  useWorkTheme(deck?.seriesCode, deck?.color || (deck?.cards[0] ? cardColor(deck.cards[0].card) : ""));
+  useWorkTheme(deck?.seriesCode, deckColors(deck?.cards ?? [])[0]?.code);
 
   if (!deck) {
     return (

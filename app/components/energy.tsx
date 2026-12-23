@@ -1,3 +1,4 @@
+import { ANY_COLOR, energyColor } from "../cards/card-search";
 import { ENERGY_HUES, palette } from "./palette";
 
 /** The five card colors, in the order of the official card list. */
@@ -10,11 +11,17 @@ export const ENERGIES = [
 ];
 
 export function energyLabel(code: string) {
+  if (code === ANY_COLOR) return "全色";
   return ENERGIES.find((energy) => energy.code === code)?.label ?? code;
 }
 
 export function EnergyToken({ code }: { code: string }) {
   return code ? <i className="energy" data-energy={code} aria-hidden="true">{code}</i> : null;
+}
+
+/** The colors of a deck, side by side. */
+export function EnergyTokens({ codes }: { codes: string[] }) {
+  return codes.length ? <span className="energy-set">{codes.map((code) => <EnergyToken code={code} key={code} />)}<span className="sr-only">{codes.map(energyLabel).join("、")}</span></span> : null;
 }
 
 export function energyPalette(code: string) {
@@ -32,22 +39,23 @@ export function Rarity({ value }: { value: string }) {
 
 /** An energy value such as 赤3, with its color shown as a token. */
 export function EnergyValue({ value }: { value?: string }) {
-  const code = value?.match(/^[赤青黄緑紫]/)?.[0];
+  const code = energyColor(value);
   if (!value || !code) return value || "-";
-  return <span className="energy-value"><EnergyToken code={code} /><span className="sr-only">{code}</span>{value.slice(1)}</span>;
+  return <span className="energy-value"><EnergyToken code={code} /><span className="sr-only">{code}</span>{value.replace(/[赤青黄緑紫／]/g, "")}</span>;
 }
 
 /** One color at a time; pressing the chosen one again clears it when that is allowed. */
-export function EnergyChoice({ available, canClear, label = "颜色", onChange, value }: {
+export function EnergyChoice({ available, canClear, onChange, showAll, value }: {
   available: string[];
   canClear?: boolean;
-  label?: string;
   onChange: (code: string) => void;
+  /** Keep colors without cards in place, disabled. */
+  showAll?: boolean;
   value: string;
 }) {
   return (
-    <div className="energy-choice" role="group" aria-label={label}>
-      {ENERGIES.filter((energy) => !canClear || available.includes(energy.code)).map((energy) => {
+    <div className="energy-choice" role="group" aria-label="颜色">
+      {ENERGIES.filter((energy) => showAll || available.includes(energy.code)).map((energy) => {
         const isChosen = energy.code === value;
         return (
           <button

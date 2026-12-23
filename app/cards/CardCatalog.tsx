@@ -10,7 +10,7 @@ import { useWorkTheme } from "../components/WorkTheme";
 import { PriceSource } from "../prices/PriceSource";
 import { usePrices } from "../prices/use-prices";
 import { CardGrid, CardImage, CardNumber, CardPrice } from "./CardGrid";
-import { cardColor, searchText, unique } from "./card-search";
+import { cardColor, hasColor, searchText, unique } from "./card-search";
 import { loadCards } from "./card-source";
 
 export type UaCard = {
@@ -155,7 +155,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
   const filteredCards = useMemo(() => cards.filter((card) => (
     (!needle || searchText(card).includes(needle)) &&
     (rarity === "all" || card.rarity === rarity) &&
-    (color === "all" || cardColor(card) === color) &&
+    (color === "all" || hasColor(card, color)) &&
     (category === "all" || card.category === category) &&
     (!parallelOnly || card.rarity?.includes("★") || card.imageFileName.includes("_p"))
   )), [cards, category, color, needle, parallelOnly, rarity]);

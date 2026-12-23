@@ -379,7 +379,7 @@ test("server-renders the work and color setup before the deck editor", async () 
   const html = await response.text();
   assert.match(html, /<title>新建牌組｜UPTCG<\/title>/);
   assert.match(html, /选择作品/);
-  assert.match(html, /选择颜色/);
+  assert.match(html, /aria-label="颜色"/);
   assert.match(html, /红色/);
   assert.match(html, /蓝色/);
   assert.match(html, /选择卡牌/);
