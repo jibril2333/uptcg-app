@@ -96,13 +96,13 @@ async function render(pathname = "/") {
   );
 }
 
-test("server-renders the UPTCG homepage without the banner carousel", async () => {
+test("server-renders the homepage without the banner carousel", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>UPTCG｜Union Arena 中文組牌工具<\/title>/i);
+  assert.match(html, /<title>UA Deck Builder<\/title>/);
   assert.match(html, /我的置頂/);
   assert.match(html, /所有系列/);
   assert.match(html, /64<!-- --> 個/);
@@ -176,7 +176,7 @@ test("server-renders the official rules and current restriction table", async (t
   assert.equal(response.status, 200);
 
   const html = await response.text();
-  assert.match(html, /<title>規則與禁卡表｜UPTCG<\/title>/);
+  assert.match(html, /<title>規則與禁卡表｜UA Deck<\/title>/);
   assert.match(html, /牌组构筑/);
   assert.match(html, /主牌组/);
   assert.match(html, /禁限卡表/);
@@ -322,7 +322,7 @@ test("server-renders the local deck library", async () => {
   const response = await render("/decks");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<title>我的牌組｜UPTCG<\/title>/);
+  assert.match(html, /<title>我的牌組｜UA Deck<\/title>/);
   assert.match(html, /<h1>我的牌組<\/h1>/);
   assert.match(html, /新建牌組/);
   assert.match(html, /href="\/decks\/new"/);
@@ -332,7 +332,7 @@ test("server-renders the local card collection tracker", async () => {
   const response = await render("/collection");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<title>我的收集｜UPTCG<\/title>/);
+  assert.match(html, /<title>我的收集｜UA Deck<\/title>/);
   assert.match(html, /<h1>我的收集<\/h1>/);
   assert.match(html, /新世紀福音戰士/);
   assert.match(html, /無職轉生/);
@@ -350,7 +350,7 @@ test("server-renders the wanted cards under the collection", async () => {
   const response = await render("/collection/wanted");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<title>想要的卡｜UPTCG<\/title>/);
+  assert.match(html, /<title>想要的卡｜UA Deck<\/title>/);
   assert.match(html, /<h1>想要的卡<\/h1>/);
   assert.doesNotMatch(html, /¥0/);
 });
@@ -359,7 +359,7 @@ test("server-renders personal settings and backup controls", async () => {
   const response = await render("/settings");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<title>設定｜UPTCG<\/title>/);
+  assert.match(html, /<title>設定｜UA Deck<\/title>/);
   assert.match(html, /数据概览/);
   assert.match(html, /导出备份/);
   assert.match(html, /恢复备份/);
@@ -387,7 +387,7 @@ test("server-renders the work and color setup before the deck editor", async () 
   const response = await render("/decks/new");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<title>新建牌組｜UPTCG<\/title>/);
+  assert.match(html, /<title>新建牌組｜UA Deck<\/title>/);
   assert.match(html, /选择作品/);
   assert.match(html, /aria-label="颜色"/);
   assert.match(html, /红色/);

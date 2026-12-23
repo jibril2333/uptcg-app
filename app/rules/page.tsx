@@ -8,7 +8,7 @@ import { loadRestrictions } from "./restriction-source";
 import { liftedRestrictions } from "./rules-data";
 
 export const metadata: Metadata = {
-  title: "規則與禁卡表｜UPTCG",
+  title: "規則與禁卡表",
   description: "UNION ARENA 基本规则、赛事牌组规范及日文版现行禁限卡表。",
 };
 

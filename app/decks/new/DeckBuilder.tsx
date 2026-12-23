@@ -7,6 +7,7 @@ import { Icon } from "../../components/Icon";
 import { useWorkTheme } from "../../components/WorkTheme";
 import { workPalette } from "../../components/work-theme";
 import { smallCover } from "../../series-data";
+import { SITE_NAME } from "../../site";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { UaCard, UaDataset, UaWork } from "../../cards/CardCatalog";
 import { cardImageUrl, cardThumbnailUrl } from "../../card-image";
@@ -294,7 +295,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       context.fillRect(0, 0, canvas.width, 160);
       context.fillStyle = "#ffffff";
       context.font = "700 28px sans-serif";
-      context.fillText("UPTCG · UNION ARENA", 52, 52);
+      context.fillText(`${SITE_NAME} · UNION ARENA`, 52, 52);
       context.font = "800 46px sans-serif";
       context.fillText(deckName.trim() || "我的牌組", 52, 105);
       context.font = "22px sans-serif";
@@ -312,7 +313,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = `${deckName.trim() || "uptcg-deck"}.png`;
+        link.download = `${deckName.trim() || "ua-deck"}.png`;
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         setNotice("牌组图片已生成。");

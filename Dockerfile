@@ -33,8 +33,8 @@ LABEL org.opencontainers.image.revision=${GIT_SHA}
 # Read by a Homepage dashboard. The address differs between installations, so
 # homepage.href belongs on the container.
 LABEL homepage.group="本地服务" \
-      homepage.name="UPTCG" \
-      homepage.icon="https://cdn.jsdelivr.net/gh/jibril2333/uptcg-app@main/public/assets/icon-small.png"
+      homepage.name="UA Deck Builder" \
+      homepage.icon="https://cdn.jsdelivr.net/gh/jibril2333/uptcg-app@main/public/icon.svg"
 
 COPY --from=build --chown=node:node /app/dist ./dist
 # Reduces images from the official site; everything else is bundled in dist.

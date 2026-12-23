@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PlayTest } from "./PlayTest";
 
 export const metadata: Metadata = {
-  title: "试玩｜UPTCG",
+  title: "试玩",
   description: "模拟起手与抽牌，查看抽到各张卡的概率。",
 };
 

@@ -3,7 +3,7 @@ import { buildWorks } from "../card-data";
 import { CollectionCatalog } from "./CollectionCatalog";
 
 export const metadata: Metadata = {
-  title: "我的收集｜UPTCG",
+  title: "我的收集",
   description: "记录拥有的 UNION ARENA 卡牌及数量。",
 };
 

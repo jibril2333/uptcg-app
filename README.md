@@ -1,4 +1,4 @@
-# UPTCG
+# UA Deck Builder
 
 UNION ARENA 卡表、牌组与收藏管理。适配桌面与手机。
 

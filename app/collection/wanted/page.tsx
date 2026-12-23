@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { WantedCards } from "./WantedCards";
 
 export const metadata: Metadata = {
-  title: "想要的卡｜UPTCG",
+  title: "想要的卡",
   description: "想要的 UNION ARENA 卡牌，以及最低售价与店铺。",
 };
 

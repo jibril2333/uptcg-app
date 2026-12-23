@@ -3,7 +3,7 @@ import { buildWorks } from "../card-data";
 import { SettingsPanel } from "./SettingsPanel";
 
 export const metadata: Metadata = {
-  title: "設定｜UPTCG",
+  title: "設定",
   description: "管理卡表更新、通知与资料备份。",
 };
 

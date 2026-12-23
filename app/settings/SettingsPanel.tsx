@@ -275,7 +275,7 @@ export function SettingsPanel({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `uptcg-backup-${backup.exportedAt.slice(0, 10)}.json`;
+      link.download = `ua-deck-backup-${backup.exportedAt.slice(0, 10)}.json`;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setSnapshot(current);

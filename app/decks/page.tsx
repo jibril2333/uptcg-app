@@ -3,7 +3,7 @@ import { buildCardSources } from "./card-sources";
 import { DeckLibrary } from "./DeckLibrary";
 
 export const metadata: Metadata = {
-  title: "我的牌組｜UPTCG",
+  title: "我的牌組",
   description: "建立、保存与管理 UNION ARENA 牌组。",
 };
 

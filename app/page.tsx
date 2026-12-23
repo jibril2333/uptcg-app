@@ -2,6 +2,7 @@ import { buildWorks } from "./card-data";
 import { HomeWidgets } from "./components/HomeWidgets";
 import { PinnedSeries } from "./components/PinnedSeries";
 import { series } from "./series-data";
+import { SITE_NAME } from "./site";
 
 export default function Home() {
   const works = buildWorks();
@@ -18,7 +19,7 @@ export default function Home() {
   return (
     <main className="main home">
       <header className="home-header">
-        <h1>UPTCG</h1>
+        <h1>{SITE_NAME}</h1>
         <HomeWidgets cardCount={cardCount} />
       </header>
       <PinnedSeries items={allSeries} />

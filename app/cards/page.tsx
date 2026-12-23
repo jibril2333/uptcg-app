@@ -3,7 +3,7 @@ import { buildWorks } from "../card-data";
 import { CardCatalog } from "./CardCatalog";
 
 export const metadata: Metadata = {
-  title: "系列卡表｜UPTCG",
+  title: "系列卡表",
   description: "选择 UNION ARENA 作品，浏览各系列的官方卡牌资料及高清卡图。",
 };
 

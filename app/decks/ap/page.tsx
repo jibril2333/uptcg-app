@@ -3,7 +3,7 @@ import { buildWorks } from "../../card-data";
 import { ActionPointPicker } from "./ActionPointPicker";
 
 export const metadata: Metadata = {
-  title: "添加 AP｜UPTCG",
+  title: "添加 AP",
   description: "从全部作品中选择拥有的 AP 卡。",
 };
 

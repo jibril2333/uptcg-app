@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./Icon";
 import { palette, SECTION_HUES, sectionOf } from "./palette";
+import { SITE_ICON, SITE_SHORT_NAME } from "../site";
 
 const navItems = [
   { id: "home", label: "首頁", href: "/" },
@@ -30,8 +31,8 @@ export function SiteNavigation() {
     <>
       <aside className="sidebar">
         <Link className="brand" href="/">
-          <img src="/assets/icon-small.png" alt="" width="34" height="34" />
-          <strong>UPTCG</strong>
+          <img src={SITE_ICON} alt="" width="34" height="34" />
+          <strong>{SITE_SHORT_NAME}</strong>
         </Link>
         <nav aria-label="主要選單">{links(false)}</nav>
       </aside>

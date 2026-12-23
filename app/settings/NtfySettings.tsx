@@ -119,7 +119,7 @@ export function NtfySettingsPanel() {
         </label>
         <label className="row">
           <span>Topic</span>
-          <input required={enabled} value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="uptcg-alerts" />
+          <input required={enabled} value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="ua-deck-alerts" />
         </label>
         <div className="row">
           <label htmlFor="ntfy-token">访问令牌</label>

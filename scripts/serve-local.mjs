@@ -310,7 +310,7 @@ const server = createServer(async (incoming, outgoing) => {
 });
 
 server.listen(port, hostname, () => {
-  console.log(`UPTCG local server listening on http://${hostname}:${port}`);
+  console.log(`Listening on http://${hostname}:${port}`);
   console.log(`SQLite database: ${sqlitePath}`);
   console.log(`Card data: ${cardDataRoot}`);
   console.log(`Public card data: ${cardAssetRoot}`);

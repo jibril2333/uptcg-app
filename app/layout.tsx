@@ -5,18 +5,20 @@ import { LegacyDataMigration } from "./components/LegacyDataMigration";
 import { SiteNavigation } from "./components/SiteNavigation";
 import { WorkThemeProvider } from "./components/WorkTheme";
 import { series } from "./series-data";
+import { SITE_ICON, SITE_NAME, SITE_SHORT_NAME } from "./site";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "UPTCG｜Union Arena 中文組牌工具",
-  description: "Union Arena 全系列繁體中文卡表、智慧組牌與社群牌組工具。",
+  title: { default: SITE_NAME, template: `%s｜${SITE_SHORT_NAME}` },
+  description: "UNION ARENA 卡表、牌组与收藏管理。",
   icons: {
-    icon: "/assets/icon-small.png",
-    shortcut: "/assets/icon-small.png",
-    apple: "/assets/icon-small.png",
+    icon: SITE_ICON,
+    shortcut: SITE_ICON,
+    // A phone needs a bitmap, and rounds the corners itself.
+    apple: "/icon-180.png",
   },
   // Name beneath the icon on the home screen, from where it opens without the bars of the browser.
-  appleWebApp: { capable: true, title: "UPTCG", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: SITE_SHORT_NAME, statusBarStyle: "default" },
 };
 
 // The tab bar reaches the lower edge of the screen, beneath the home indicator.

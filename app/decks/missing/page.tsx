@@ -3,7 +3,7 @@ import { buildCardSources } from "../card-sources";
 import { MissingCards } from "./MissingCards";
 
 export const metadata: Metadata = {
-  title: "缺卡｜UPTCG",
+  title: "缺卡",
   description: "对照收集，列出牌组缺少的卡牌与补齐的费用。",
 };
 
