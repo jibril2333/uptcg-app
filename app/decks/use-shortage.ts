@@ -13,7 +13,7 @@ export type CardSources = Array<{ code: string; datasets: CardFile[] }>;
 
 /** Compares decks with the collection. Nothing is known until the collection has been read. */
 export function useShortage(decks: SavedDeck[], sources: CardSources) {
-  const { entries, isReady, notice, setCount } = useCollection();
+  const { entries, isReady, notice, setCount, setWanted, wantedCount } = useCollection();
   const codes = [...new Set(decks.map((deck) => deck.seriesCode))].sort();
   const key = codes.join(",");
   const prices = usePrices(codes);
@@ -43,5 +43,5 @@ export function useShortage(decks: SavedDeck[], sources: CardSources) {
     [printings, prices],
   );
 
-  return { compare, cost, entries, notice, prices, setCount };
+  return { compare, cost, entries, notice, prices, setCount, setWanted, wantedCount };
 }

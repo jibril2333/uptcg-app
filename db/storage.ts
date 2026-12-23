@@ -31,6 +31,14 @@ export async function ensureStorageSchema(database?: D1Database) {
         work_code TEXT NOT NULL,
         work_name TEXT NOT NULL
       )`),
+      activeDatabase.prepare(`CREATE TABLE IF NOT EXISTS wanted_cards (
+        card_key TEXT PRIMARY KEY NOT NULL,
+        card_json TEXT NOT NULL,
+        count INTEGER NOT NULL,
+        updated_at TEXT NOT NULL,
+        work_code TEXT NOT NULL,
+        work_name TEXT NOT NULL
+      )`),
       activeDatabase.prepare(`CREATE TABLE IF NOT EXISTS pinned_series (
         code TEXT PRIMARY KEY NOT NULL,
         position INTEGER NOT NULL

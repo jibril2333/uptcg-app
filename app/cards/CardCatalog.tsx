@@ -8,6 +8,7 @@ import { SeriesHero, SeriesPicker } from "../components/SeriesHero";
 import { useSelectedWork } from "../components/work-selection";
 import { useWorkTheme } from "../components/WorkTheme";
 import { PriceSource } from "../prices/PriceSource";
+import { useCollection } from "../collection/use-collection";
 import { usePrices } from "../prices/use-prices";
 import { CardGrid, CardImage, CardNumber, CardPrice } from "./CardGrid";
 import { cardColor, hasColor, searchText, unique } from "./card-search";
@@ -94,6 +95,7 @@ export function CardCatalog({ works }: { works: UaWork[] }) {
 
 function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
   const { datasets } = work;
+  const { isReady, setWanted, wantedCount } = useCollection();
   const prices = usePrices([work.code]);
   const [activeProduct, setActiveProduct] = useState(datasets[0]?.productKey ?? "");
   const [cards, setCards] = useState<UaCard[]>([]);
@@ -200,7 +202,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
         )}
       </section>
 
-      {selected && <CardDetail card={selected} onClose={closeDetail} workCode={work.code} />}
+      {selected && <CardDetail card={selected} onClose={closeDetail} onWanted={(count) => setWanted(selected, count, work)} wanted={isReady ? wantedCount(selected) : null} workCode={work.code} />}
     </>
   );
 }

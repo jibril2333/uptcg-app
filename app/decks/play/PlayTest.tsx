@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { cardThumbnailUrl } from "../../card-image";
 import type { UaCard } from "../../cards/CardCatalog";
 import { isActionPoint } from "../../cards/card-search";
+import { useCollection } from "../../collection/use-collection";
 import { CardDetail } from "../../components/CardDetail";
 import { Icon } from "../../components/Icon";
 import { useWorkTheme } from "../../components/WorkTheme";
@@ -38,6 +39,7 @@ function DeckTable({ deck }: { deck: SavedDeck }) {
     () => items.flatMap(({ card, count }) => Array.from({ length: count }, (_, index): Copy => ({ card, id: `${card.image}-${index}` }))),
     [items],
   );
+  const { isReady, setWanted, wantedCount } = useCollection();
   const [game, setGame] = useState<Game<Copy> | null>(null);
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<UaCard | null>(null);
@@ -98,7 +100,15 @@ function DeckTable({ deck }: { deck: SavedDeck }) {
           <DrawChances items={items} />
         </>
       )}
-      {selected && <CardDetail card={selected} onClose={closeDetail} workCode={deck.seriesCode} />}
+      {selected && (
+        <CardDetail
+          card={selected}
+          onClose={closeDetail}
+          onWanted={(count) => setWanted(selected, count, { code: deck.seriesCode, name: deck.seriesName })}
+          wanted={isReady ? wantedCount(selected) : null}
+          workCode={deck.seriesCode}
+        />
+      )}
     </>
   );
 }

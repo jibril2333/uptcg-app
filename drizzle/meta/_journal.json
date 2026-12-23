@@ -8,6 +8,13 @@
       "when": 1784115879768,
       "tag": "0000_cute_trish_tilby",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797987364959,
+      "tag": "0001_wanted_cards",
+      "breakpoints": true
     }
   ]
 }

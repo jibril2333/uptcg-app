@@ -345,6 +345,16 @@ test("server-renders the local card collection tracker", async () => {
   assert.doesNotMatch(html, /aria-label="卡牌产品"/);
 });
 
+test("server-renders the wanted cards under the collection", async () => {
+  assert.match(await (await render("/collection")).text(), /href="\/collection\/wanted"/);
+  const response = await render("/collection/wanted");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<title>想要的卡｜UPTCG<\/title>/);
+  assert.match(html, /<h1>想要的卡<\/h1>/);
+  assert.doesNotMatch(html, /¥0/);
+});
+
 test("server-renders personal settings and backup controls", async () => {
   const response = await render("/settings");
   assert.equal(response.status, 200);

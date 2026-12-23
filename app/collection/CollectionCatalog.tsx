@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { CardDetail } from "../components/CardDetail";
 import { EnergyChoice } from "../components/energy";
 import { FilterBar, FilterSelect, FilterToggle } from "../components/FilterBar";
+import { Icon } from "../components/Icon";
 import { SeriesHero, SeriesPicker } from "../components/SeriesHero";
 import { useSelectedWork } from "../components/work-selection";
 import { useWorkTheme } from "../components/WorkTheme";
@@ -17,10 +19,11 @@ import { usePrices } from "../prices/use-prices";
 import { CollectionCard, type CountChange } from "./CollectionCard";
 import type { CollectionEntries } from "./collection-storage";
 import { useCollection, type CollectionWork } from "./use-collection";
+import { wantedCards } from "./wanted";
 
 export function CollectionCatalog({ works }: { works: UaWork[] }) {
   const { close, open, work: activeWork } = useSelectedWork(works);
-  const { entries, isReady, notice, setCount } = useCollection();
+  const { entries, isReady, notice, setCount, setWanted, wantedCount, wantedEntries } = useCollection();
   useWorkTheme(activeWork?.code);
   const collectionItems = useMemo(() => Object.values(entries).filter((entry) => entry.count > 0), [entries]);
   const prices = usePrices(collectionItems.map((entry) => entry.workCode));
@@ -46,15 +49,19 @@ export function CollectionCatalog({ works }: { works: UaWork[] }) {
         isReady={isReady}
         notice={notice}
         setCount={setCount}
+        setWanted={setWanted}
+        wantedCount={wantedCount}
         work={activeWork}
       />
     );
   }
+  const toFind = wantedCards(wantedEntries, entries).reduce((total, entry) => total + entry.count, 0);
   return (
     <>
       <header className="page-header">
         <h1>我的收集</h1>
         <p className="stat-line"><span><strong>{isReady ? collectionItems.length : "-"}</strong> 种</span><span><strong>{isReady ? totalCopies : "-"}</strong> 张</span><span>售价合计 <strong>{formatYen(isReady ? prices.total(collectionItems) : null)}</strong></span></p>
+        <div className="page-header__actions"><Link className="button" href="/collection/wanted"><Icon name="heart" />想要的卡 {isReady ? toFind : "-"} 张</Link></div>
       </header>
       <SeriesPicker
         works={works}
@@ -69,13 +76,15 @@ export function CollectionCatalog({ works }: { works: UaWork[] }) {
   );
 }
 
-function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, work }: {
+function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, setWanted, wantedCount, work }: {
   entries: CollectionEntries;
   isReady: boolean;
   notice: string;
   onBack: () => void;
   owned: { copies: number; kinds: number };
   setCount: (card: UaCard, count: number, work: CollectionWork) => void;
+  setWanted: (card: UaCard, count: number, work: CollectionWork) => void;
+  wantedCount: (card: UaCard) => number;
   work: UaWork;
 }) {
   const { datasets } = work;
@@ -89,6 +98,7 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, wor
   const [color, setColor] = useState("all");
   const [category, setCategory] = useState("all");
   const [ownedOnly, setOwnedOnly] = useState(false);
+  const [wantedOnly, setWantedOnly] = useState(false);
   const [selected, setSelected] = useState<UaCard | null>(null);
   const currentOwnedKinds = useMemo(() => cards.filter((card) => (entries[card.image]?.count || 0) > 0).length, [cards, entries]);
   const currentOwnedCopies = useMemo(() => cards.reduce((total, card) => total + (entries[card.image]?.count || 0), 0), [cards, entries]);
@@ -109,13 +119,15 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, wor
   const categoryOptions = useMemo(() => unique(cards.map((card) => card.category)), [cards]);
   const needle = useDeferredValue(query).trim().toLocaleLowerCase("ja");
   const ownedEntries = ownedOnly ? entries : null;
+  const isWanted = wantedOnly ? wantedCount : null;
   const filteredCards = useMemo(() => cards.filter((card) => (
     (!needle || searchText(card).includes(needle)) &&
     (rarity === "all" || card.rarity === rarity) &&
     (color === "all" || hasColor(card, color)) &&
     (category === "all" || card.category === category) &&
-    (!ownedEntries || (ownedEntries[card.image]?.count || 0) > 0)
-  )), [cards, category, color, needle, ownedEntries, rarity]);
+    (!ownedEntries || (ownedEntries[card.image]?.count || 0) > 0) &&
+    (!isWanted || isWanted(card) > 0)
+  )), [cards, category, color, isWanted, needle, ownedEntries, rarity]);
 
   const resetFilters = () => {
     setQuery("");
@@ -123,12 +135,14 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, wor
     setColor("all");
     setCategory("all");
     setOwnedOnly(false);
+    setWantedOnly(false);
   };
 
   // Cards keep one handler, so changing a count renders only that card.
   const setCardCount = useCallback<CountChange>((card, count) => setCount(card, count, work), [setCount, work]);
+  const setCardWanted = useCallback<CountChange>((card, count) => setWanted(card, count, work), [setWanted, work]);
   const closeDetail = useCallback(() => setSelected(null), []);
-  const isFiltered = Boolean(query) || rarity !== "all" || color !== "all" || category !== "all" || ownedOnly;
+  const isFiltered = Boolean(query) || rarity !== "all" || color !== "all" || category !== "all" || ownedOnly || wantedOnly;
 
   return (
     <>
@@ -144,6 +158,7 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, wor
           <FilterSelect label="稀有度" allLabel="全部稀有度" options={rarityOptions} value={rarity} onChange={setRarity} />
           <FilterSelect label="卡牌类型" allLabel="全部类型" options={categoryOptions} value={category} onChange={setCategory} />
           <FilterToggle checked={ownedOnly} onChange={setOwnedOnly}>已拥有</FilterToggle>
+          <FilterToggle checked={wantedOnly} onChange={setWantedOnly}>想要</FilterToggle>
         </FilterBar>
       </div>
 
@@ -160,8 +175,8 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, wor
               {notice && <span role="status">{notice}</span>}
             </p>
             {filteredCards.length ? (
-              <CardGrid cards={filteredCards} listKey={[needle, rarity, color, category, ownedOnly].join("|")}>
-                {(card) => <CollectionCard card={card} count={entries[card.image]?.count || 0} key={card.image} onCount={setCardCount} onSelect={setSelected} price={prices.find(card)?.sell ?? null} />}
+              <CardGrid cards={filteredCards} listKey={[needle, rarity, color, category, ownedOnly, wantedOnly].join("|")}>
+                {(card) => <CollectionCard card={card} count={entries[card.image]?.count || 0} key={card.image} onCount={setCardCount} onSelect={setSelected} onWanted={setCardWanted} price={prices.find(card)?.sell ?? null} wanted={wantedCount(card)} />}
               </CardGrid>
             ) : (
               <div className="placeholder"><h2>暂无符合条件的卡牌</h2></div>
@@ -170,7 +185,7 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, wor
         )}
       </section>
 
-      {selected && <CardDetail card={selected} onClose={closeDetail} workCode={work.code} />}
+      {selected && <CardDetail card={selected} onClose={closeDetail} onWanted={(count) => setCardWanted(selected, count)} wanted={isReady ? wantedCount(selected) : null} workCode={work.code} />}
     </>
   );
 }

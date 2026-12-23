@@ -36,15 +36,17 @@ function mergeCollection(databaseEntries: CollectionEntries, localEntries: Colle
   return merged;
 }
 
-async function fetchCollection() {
-  const response = await fetch("/api/collection", { cache: "no-store" });
+type CardList = "collection" | "wanted";
+
+async function fetchEntries(list: CardList) {
+  const response = await fetch(`/api/${list}`, { cache: "no-store" });
   if (!response.ok) throw new Error("database_read_failed");
   const value = await response.json() as { entries?: CollectionEntries };
   return value.entries && typeof value.entries === "object" && !Array.isArray(value.entries) ? value.entries : {};
 }
 
-async function migrateCollection(entries: CollectionEntries) {
-  const response = await fetch("/api/collection", {
+async function writeEntries(list: CardList, entries: CollectionEntries) {
+  const response = await fetch(`/api/${list}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ entries }),
@@ -52,16 +54,29 @@ async function migrateCollection(entries: CollectionEntries) {
   if (!response.ok) throw new Error("database_write_failed");
 }
 
-let collectionWriteQueue = Promise.resolve();
+let writeQueue = Promise.resolve();
+
+/** Changes are sent one after another, so the last one made is the one that stays. */
+function queueEntry(list: CardList, key: string, entry: CollectionEntry | null) {
+  writeQueue = writeQueue.catch(() => undefined).then(async () => {
+    const response = await fetch(`/api/${list}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ key, entry }),
+    });
+    if (!response.ok) throw new Error("database_write_failed");
+  });
+  return writeQueue;
+}
 
 async function loadCollectionOnce(): Promise<CollectionEntries> {
   if (typeof window === "undefined") return {};
   const cached = loadCachedCollection();
   try {
-    const databaseEntries = await fetchCollection();
+    const databaseEntries = await fetchEntries("collection");
     if (window.localStorage.getItem(COLLECTION_MIGRATION_KEY) !== "1") {
       const merged = mergeCollection(databaseEntries, cached);
-      if (Object.keys(cached).length) await migrateCollection(merged);
+      if (Object.keys(cached).length) await writeEntries("collection", merged);
       cacheCollection(merged);
       window.localStorage.setItem(COLLECTION_MIGRATION_KEY, "1");
       return merged;
@@ -82,20 +97,16 @@ export function loadCollection(): Promise<CollectionEntries> {
 
 export function storeCollectionEntry(key: string, entry: CollectionEntry | null, entries: CollectionEntries) {
   cacheCollection(entries);
-  collectionWriteQueue = collectionWriteQueue.catch(() => undefined).then(async () => {
-    const response = await fetch("/api/collection", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ key, entry }),
-    });
-    if (!response.ok) throw new Error("database_write_failed");
-    window.localStorage.setItem(COLLECTION_MIGRATION_KEY, "1");
-  });
-  return collectionWriteQueue;
+  return queueEntry("collection", key, entry).then(() => window.localStorage.setItem(COLLECTION_MIGRATION_KEY, "1"));
 }
 
 export async function storeCollectionEntries(entries: CollectionEntries) {
-  await migrateCollection(entries);
+  await writeEntries("collection", entries);
   cacheCollection(entries);
   window.localStorage.setItem(COLLECTION_MIGRATION_KEY, "1");
 }
+
+/** Wanted cards; their count is the number of copies to own. */
+export const loadWanted = () => fetchEntries("wanted");
+export const storeWantedEntry = (key: string, entry: CollectionEntry | null) => queueEntry("wanted", key, entry);
+export const storeWantedEntries = (entries: CollectionEntries) => writeEntries("wanted", entries);

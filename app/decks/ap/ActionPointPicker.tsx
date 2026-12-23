@@ -15,7 +15,7 @@ type Item = { card: UaCard; workCode: string };
 
 /** All action point cards. They fit every deck, so works only serve as a filter. */
 export function ActionPointPicker({ works }: { works: CollectionWork[] }) {
-  const { entries, isReady, notice, setCount } = useCollection();
+  const { entries, isReady, notice, setCount, setWanted, wantedCount } = useCollection();
   const [items, setItems] = useState<Item[]>([]);
   const [state, setState] = useState<"failed" | "loading" | "ready">("loading");
   const [query, setQuery] = useState("");
@@ -58,6 +58,10 @@ export function ActionPointPicker({ works }: { works: CollectionWork[] }) {
     const work = workOf.get(card.image);
     if (work) setCount(card, count, work);
   }, [setCount, workOf]);
+  const changeWanted = useCallback<CountChange>((card, count) => {
+    const work = workOf.get(card.image);
+    if (work) setWanted(card, count, work);
+  }, [setWanted, workOf]);
   const closeDetail = useCallback(() => setSelected(null), []);
   const reset = () => { setQuery(""); setWorkName("all"); setOwnedOnly(false); };
 
@@ -87,7 +91,7 @@ export function ActionPointPicker({ works }: { works: CollectionWork[] }) {
             <p className="result-line"><strong>{cards.length}</strong> / {items.length} 张{notice && <span role="status">{notice}</span>}</p>
             {cards.length ? (
               <CardGrid cards={cards} listKey={[needle, workName, ownedOnly].join("|")}>
-                {(card) => <CollectionCard card={card} count={entries[card.image]?.count || 0} key={card.image} onCount={change} onSelect={setSelected} title={workOf.get(card.image)?.name} />}
+                {(card) => <CollectionCard card={card} count={entries[card.image]?.count || 0} key={card.image} onCount={change} onSelect={setSelected} onWanted={changeWanted} title={workOf.get(card.image)?.name} wanted={wantedCount(card)} />}
               </CardGrid>
             ) : (
               <div className="placeholder"><h2>暂无符合条件的卡牌</h2></div>
@@ -95,7 +99,7 @@ export function ActionPointPicker({ works }: { works: CollectionWork[] }) {
           </>
         )}
       </section>
-      {selected && <CardDetail card={selected} onClose={closeDetail} workCode={workOf.get(selected.image)?.code ?? ""} />}
+      {selected && <CardDetail card={selected} onClose={closeDetail} onWanted={(count) => changeWanted(selected, count)} wanted={wantedCount(selected)} workCode={workOf.get(selected.image)?.code ?? ""} />}
     </>
   );
 }

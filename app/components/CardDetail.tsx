@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cardImageUrl, cardThumbnailUrl } from "../card-image";
 import type { UaCard } from "../cards/CardCatalog";
 import { cardColor } from "../cards/card-search";
+import { CountStepper } from "../collection/CollectionCard";
 import { PriceTable } from "../prices/PriceTable";
 import { energyPalette, EnergyValue, Rarity } from "./energy";
 import { Icon } from "./Icon";
@@ -12,7 +13,14 @@ import { useSheetDrag } from "./sheet-drag";
 /** Matches the `sink` animation. */
 const CLOSING_TIME = 160;
 
-export function CardDetail({ card, onClose: onClosed, workCode }: { card: UaCard; onClose: () => void; workCode: string }) {
+export function CardDetail({ card, onClose: onClosed, onWanted, wanted, workCode }: {
+  card: UaCard;
+  onClose: () => void;
+  onWanted: (count: number) => void;
+  /** Copies still to find; null until they are known. */
+  wanted: number | null;
+  workCode: string;
+}) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLElement>(null);
   const [isClosing, setIsClosing] = useState(false);
@@ -70,6 +78,7 @@ export function CardDetail({ card, onClose: onClosed, workCode }: { card: UaCard
             <div className="card-facts">
               {facts.map(([label, value]) => <span key={label}><small>{label}</small><strong>{value || "-"}</strong></span>)}
             </div>
+            <div className="card-sheet__wanted"><span>想要</span><CountStepper count={wanted ?? 0} isDisabled={wanted === null} kind="想要" onCount={onWanted} title={card.name} /></div>
             <PriceTable card={card} workCode={workCode} />
             <dl className="card-details">
               {details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "-"}</dd></div>)}

@@ -14,7 +14,7 @@ import { usePrices } from "../prices/use-prices";
 
 /** The owned action point cards; the same records as in the collection. */
 export function ActionPoints() {
-  const { entries, isReady, notice, setCount } = useCollection();
+  const { entries, isReady, notice, setCount, setWanted, wantedCount } = useCollection();
   const [selected, setSelected] = useState<CollectionEntry | null>(null);
   // A card set to 0 stays where it is, in grey, until the page is opened again.
   const [removed, setRemoved] = useState<Record<string, CollectionEntry>>({});
@@ -65,7 +65,15 @@ export function ActionPoints() {
       ) : (
         <div className="placeholder placeholder--small"><p>暂无 AP 卡</p></div>
       )}
-      {selected && <CardDetail card={selected.card} onClose={closeDetail} workCode={selected.workCode} />}
+      {selected && (
+        <CardDetail
+          card={selected.card}
+          onClose={closeDetail}
+          onWanted={(count) => setWanted(selected.card, count, { code: selected.workCode, name: selected.workName })}
+          wanted={wantedCount(selected.card)}
+          workCode={selected.workCode}
+        />
+      )}
     </section>
   );
 }

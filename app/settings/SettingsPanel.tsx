@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { mergeDecks, storeDecks, type SavedDeck } from "../decks/deck-storage";
 import {
   storeCollectionEntries,
+  storeWantedEntries,
   type CollectionEntries,
   type CollectionEntry,
 } from "../collection/collection-storage";
@@ -16,13 +17,15 @@ type BackupFile = {
     collection: CollectionEntries;
     decks: SavedDeck[];
     pinnedSeries: string[];
+    /** Missing in files from before cards could be marked as wanted. */
+    wanted?: CollectionEntries;
   };
   exportedAt: string;
   format: "uptcg-backup";
   version: 1;
 };
 
-type Snapshot = BackupFile["data"];
+type Snapshot = Required<BackupFile["data"]>;
 
 type CardUpdateStatus = {
   autoUpdate: boolean;
@@ -76,14 +79,18 @@ function isCollectionEntry(value: unknown): value is CollectionEntry {
     && typeof value.workName === "string";
 }
 
+function isCardList(value: unknown): value is CollectionEntries {
+  if (!isRecord(value)) return false;
+  const entries = Object.entries(value);
+  return entries.length <= 10_000 && entries.every(([key, entry]) => key && key.length <= 500 && isCollectionEntry(entry));
+}
+
 function parseBackup(value: unknown): BackupFile | null {
   if (!isRecord(value) || value.format !== "uptcg-backup" || value.version !== 1 || typeof value.exportedAt !== "string") return null;
   if (!isRecord(value.data)) return null;
-  const { collection, decks, pinnedSeries } = value.data;
+  const { collection, decks, pinnedSeries, wanted } = value.data;
   if (!Array.isArray(decks) || decks.length > 100 || !decks.every(isSavedDeck)) return null;
-  if (!isRecord(collection)) return null;
-  const collectionEntries = Object.entries(collection);
-  if (collectionEntries.length > 10_000 || collectionEntries.some(([key, entry]) => !key || key.length > 500 || !isCollectionEntry(entry))) return null;
+  if (!isCardList(collection) || (wanted !== undefined && !isCardList(wanted))) return null;
   if (!Array.isArray(pinnedSeries)
     || pinnedSeries.length > 10
     || pinnedSeries.some((code) => typeof code !== "string" || !code || code.length > 30)
@@ -107,33 +114,38 @@ function backupDate(value: string) {
 }
 
 async function readDatabaseSnapshot(): Promise<Snapshot> {
-  const [deckResponse, collectionResponse, pinnedResponse] = await Promise.all([
+  const [deckResponse, collectionResponse, pinnedResponse, wantedResponse] = await Promise.all([
     fetch("/api/decks", { cache: "no-store" }),
     fetch("/api/collection", { cache: "no-store" }),
     fetch("/api/pinned-series", { cache: "no-store" }),
+    fetch("/api/wanted", { cache: "no-store" }),
   ]);
-  if (!deckResponse.ok || !collectionResponse.ok || !pinnedResponse.ok) throw new Error("database_read_failed");
-  const [deckData, collectionData, pinnedData] = await Promise.all([
+  if (!deckResponse.ok || !collectionResponse.ok || !pinnedResponse.ok || !wantedResponse.ok) throw new Error("database_read_failed");
+  const [deckData, collectionData, pinnedData, wantedData] = await Promise.all([
     deckResponse.json() as Promise<{ decks?: SavedDeck[] }>,
     collectionResponse.json() as Promise<{ entries?: CollectionEntries }>,
     pinnedResponse.json() as Promise<{ codes?: string[] }>,
+    wantedResponse.json() as Promise<{ entries?: CollectionEntries }>,
   ]);
   if (!Array.isArray(deckData.decks)
     || !isRecord(collectionData.entries)
+    || !isRecord(wantedData.entries)
     || !Array.isArray(pinnedData.codes)) throw new Error("database_read_failed");
   return {
     collection: collectionData.entries as CollectionEntries,
     decks: deckData.decks,
     pinnedSeries: pinnedData.codes.filter((code): code is string => typeof code === "string"),
+    wanted: wantedData.entries as CollectionEntries,
   };
 }
 
-function snapshotStats(snapshot: Snapshot) {
+function snapshotStats(snapshot: BackupFile["data"]) {
   return {
     collectionCopies: Object.values(snapshot.collection).reduce((total, entry) => total + entry.count, 0),
     collectionKinds: Object.keys(snapshot.collection).length,
     decks: snapshot.decks.length,
     pinned: snapshot.pinnedSeries.length,
+    wantedKinds: Object.keys(snapshot.wanted ?? {}).length,
   };
 }
 
@@ -299,6 +311,7 @@ export function SettingsPanel({
       const current = await readDatabaseSnapshot();
       const nextDecks = mergeDecks(current.decks, pendingBackup.data.decks);
       const nextCollection = mergeCollection(current.collection, pendingBackup.data.collection);
+      const nextWanted = mergeCollection(current.wanted, pendingBackup.data.wanted ?? {});
       const nextPinned = [
         ...pendingBackup.data.pinnedSeries,
         ...current.pinnedSeries.filter((code) => !pendingBackup.data.pinnedSeries.includes(code)),
@@ -306,8 +319,9 @@ export function SettingsPanel({
 
       await storeDecks(nextDecks);
       await storeCollectionEntries(nextCollection);
+      await storeWantedEntries(nextWanted);
       await storePinnedCodes(nextPinned);
-      setSnapshot({ collection: nextCollection, decks: nextDecks, pinnedSeries: nextPinned });
+      setSnapshot({ collection: nextCollection, decks: nextDecks, pinnedSeries: nextPinned, wanted: nextWanted });
       setPendingBackup(null);
       setNotice("备份已合并恢复。现有较新的资料和备份中没有的资料都已保留。");
     } catch {
@@ -379,7 +393,7 @@ export function SettingsPanel({
         <header><h2 id="settings-backup-title">备份与恢复</h2></header>
         <div className="group">
           <div className="row">
-            <span>导出备份<small>牌组、收藏与置顶</small></span>
+            <span>导出备份<small>牌组、收藏、想要的卡与置顶</small></span>
             <button className="button" type="button" disabled={isBusy} onClick={() => void exportBackup()}><Icon name="download" />导出</button>
           </div>
           <div className="row">
@@ -389,7 +403,7 @@ export function SettingsPanel({
           </div>
           {pendingBackup && pendingStats && (
             <div className="row row--stacked" aria-live="polite">
-              <span>{backupDate(pendingBackup.exportedAt)}<small>{pendingStats.decks} 副牌组 · {pendingStats.collectionKinds} 种收藏 · {pendingStats.pinned} 个置顶</small></span>
+              <span>{backupDate(pendingBackup.exportedAt)}<small>{pendingStats.decks} 副牌组 · {pendingStats.collectionKinds} 种收藏 · {pendingStats.wantedKinds} 种想要 · {pendingStats.pinned} 个置顶</small></span>
               <div>
                 <button className="button" type="button" disabled={isBusy} onClick={() => setPendingBackup(null)}>取消</button>
                 <button className="button button--prominent" type="button" disabled={isBusy} onClick={() => void restoreBackup()}>恢复</button>

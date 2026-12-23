@@ -2,15 +2,19 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { UaCard } from "../cards/CardCatalog";
+import { createQueue } from "./request-queue";
 import { bestOffer, createPriceFinder, shops, totalPrice, type ShopId, type ShopOffer, type ShopPrices } from "./shop-offers";
 
 const requests = new Map<string, Promise<ShopPrices>>();
+/** A browser opens six connections to a server. Prices can take long, so they leave some for saving and images. */
+const inTurn = createQueue(3);
 
 function loadPrices(shop: ShopId, workCode: string) {
   const address = `/api/prices?series=${encodeURIComponent(workCode)}&shop=${shop}`;
   let request = requests.get(address);
   if (!request) {
-    request = fetch(address).then((response) => {
+    request = inTurn(async () => {
+      const response = await fetch(address);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.json() as Promise<ShopPrices>;
     });
