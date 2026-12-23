@@ -30,6 +30,11 @@ WORKDIR /app
 
 LABEL org.opencontainers.image.source="https://github.com/jibril2333/uptcg-app"
 LABEL org.opencontainers.image.revision=${GIT_SHA}
+# Read by a Homepage dashboard. The address differs between installations, so
+# homepage.href belongs on the container.
+LABEL homepage.group="本地服务" \
+      homepage.name="UPTCG" \
+      homepage.icon="https://cdn.jsdelivr.net/gh/jibril2333/uptcg-app@main/public/assets/icon-small.png"
 
 COPY --from=build --chown=node:node /app/dist ./dist
 # Reduces images from the official site; everything else is bundled in dist.

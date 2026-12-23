@@ -19,9 +19,6 @@ services:
     volumes:
       - "${UPTCG_DATA_DIR:-uptcg-data}:/data"
     labels:
-      homepage.group: 本地服务
-      homepage.name: UPTCG
-      homepage.icon: mdi-cards-playing-outline
       homepage.href: "http://localhost:${UPTCG_PORT:-3002}"
       homepage.showStats: "true"
     restart: unless-stopped
