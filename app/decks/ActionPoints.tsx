@@ -9,6 +9,8 @@ import type { CollectionEntry } from "../collection/collection-storage";
 import { useCollection } from "../collection/use-collection";
 import { CardDetail } from "../components/CardDetail";
 import { Icon } from "../components/Icon";
+import { orderByPrice, type PriceOrder } from "../prices/price-order";
+import { PriceSort } from "../prices/PriceSort";
 import { PriceSource } from "../prices/PriceSource";
 import { usePrices } from "../prices/use-prices";
 
@@ -16,6 +18,7 @@ import { usePrices } from "../prices/use-prices";
 export function ActionPoints() {
   const { entries, isReady, notice, setCount, setWanted, wantedCount } = useCollection();
   const [selected, setSelected] = useState<CollectionEntry | null>(null);
+  const [order, setOrder] = useState<PriceOrder>("none");
   // A card set to 0 stays where it is, in grey, until the page is opened again.
   const [removed, setRemoved] = useState<Record<string, CollectionEntry>>({});
   const owned = useMemo(() => Object.values(entries).filter((entry) => entry.count > 0 && isActionPoint(entry.card)), [entries]);
@@ -47,9 +50,12 @@ export function ActionPoints() {
         <div className="placeholder placeholder--small" role="status"><span className="spinner" /></div>
       ) : listed.length ? (
         <>
-          <p className="result-line"><PriceSource prices={prices} />{notice && <span role="status">{notice}</span>}</p>
+          <div className="result-bar">
+            <p className="result-line"><PriceSource prices={prices} />{notice && <span role="status">{notice}</span>}</p>
+            <PriceSort value={order} onChange={setOrder} />
+          </div>
           <div className="card-grid">
-            {listed.map((entry) => (
+            {orderByPrice(listed, order, (entry) => prices.find(entry.card)?.sell).map((entry) => (
               <CollectionCard
                 card={entry.card}
                 count={entries[entry.card.image]?.count || 0}

@@ -7,6 +7,8 @@ import { FilterBar, FilterSelect, FilterToggle, ProductTabs } from "../component
 import { SeriesHero, SeriesPicker } from "../components/SeriesHero";
 import { useSelectedWork } from "../components/work-selection";
 import { useWorkTheme } from "../components/WorkTheme";
+import { orderByPrice, type PriceOrder } from "../prices/price-order";
+import { PriceSort } from "../prices/PriceSort";
 import { PriceSource } from "../prices/PriceSource";
 import { useCollection } from "../collection/use-collection";
 import { usePrices } from "../prices/use-prices";
@@ -106,6 +108,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
   const [color, setColor] = useState("all");
   const [category, setCategory] = useState("all");
   const [parallelOnly, setParallelOnly] = useState(false);
+  const [order, setOrder] = useState<PriceOrder>("none");
   const [selected, setSelected] = useState<UaCard | null>(null);
   const activeDataset = useMemo(
     () => datasets.find((dataset) => dataset.productKey === activeProduct),
@@ -161,6 +164,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
     (category === "all" || card.category === category) &&
     (!parallelOnly || card.rarity?.includes("★") || card.imageFileName.includes("_p"))
   )), [cards, category, color, needle, parallelOnly, rarity]);
+  const sortedCards = useMemo(() => orderByPrice(filteredCards, order, (card) => prices.find(card)?.sell), [filteredCards, order, prices]);
 
   const closeDetail = useCallback(() => setSelected(null), []);
   const isFiltered = Boolean(query) || rarity !== "all" || color !== "all" || category !== "all" || parallelOnly;
@@ -190,9 +194,12 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
           <div className="placeholder"><h2>卡牌资料读取失败</h2><p>{loadError}</p></div>
         ) : (
           <>
-            <p className="result-line">{activeDataset?.setCode ?? "全系列"} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
+            <div className="result-bar">
+              <p className="result-line">{activeDataset?.setCode ?? "全系列"} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
+              <PriceSort value={order} onChange={setOrder} />
+            </div>
             {filteredCards.length ? (
-              <CardGrid cards={filteredCards} listKey={[activeProduct, needle, rarity, color, category, parallelOnly].join("|")}>
+              <CardGrid cards={sortedCards} listKey={[activeProduct, needle, rarity, color, category, parallelOnly, order].join("|")}>
                 {(card) => <CatalogCard card={card} key={card.image} onSelect={setSelected} price={prices.find(card)?.sell ?? null} />}
               </CardGrid>
             ) : (

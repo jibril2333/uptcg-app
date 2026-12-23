@@ -8,6 +8,8 @@ import { CardDetail } from "../../components/CardDetail";
 import { copyText } from "../../components/copy-text";
 import { FilterToggle } from "../../components/FilterBar";
 import { Icon } from "../../components/Icon";
+import { orderByPrice, type PriceOrder } from "../../prices/price-order";
+import { PriceSort } from "../../prices/PriceSort";
 import { PriceSource } from "../../prices/PriceSource";
 import { formatYen } from "../../prices/shop-offers";
 import type { NeededCard } from "../shortage";
@@ -24,13 +26,15 @@ export function MissingCards({ sources }: { sources: CardSources }) {
   // A card that is complete stays where it is until the page is opened again.
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const [copyState, setCopyState] = useState("");
+  const [order, setOrder] = useState<PriceOrder>("none");
 
   const initial = decks.some((deck) => deck.id === requested) ? [requested] : decks.map((deck) => deck.id);
   const active = chosen ?? initial;
   const activeKey = active.join(",");
   const needed = useMemo(() => compare(decks.filter((deck) => activeKey.split(",").includes(deck.id))), [activeKey, compare, decks]);
-  const missing = needed?.filter((item) => item.missing) ?? [];
-  const listed = needed?.filter((item) => item.missing || changed.has(item.number)) ?? [];
+  const sorted = useMemo(() => orderByPrice(needed ?? [], order, (item) => prices.find(item.card)?.sell), [needed, order, prices]);
+  const missing = sorted.filter((item) => item.missing);
+  const listed = sorted.filter((item) => item.missing || changed.has(item.number));
 
   const toggle = (id: string) => {
     setChosen(active.includes(id) ? active.filter((item) => item !== id) : [...active, id]);
@@ -74,7 +78,10 @@ export function MissingCards({ sources }: { sources: CardSources }) {
               </FilterToggle>
             ))}
           </div>
-          <p className="result-line"><PriceSource prices={prices} /><span role="status">{copyState || notice}</span></p>
+          <div className="result-bar">
+            <p className="result-line"><PriceSource prices={prices} /><span role="status">{copyState || notice}</span></p>
+            <PriceSort value={order} onChange={setOrder} />
+          </div>
           {listed.length ? (
             <div className="card-grid">
               {listed.map((item) => (

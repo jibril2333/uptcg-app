@@ -13,6 +13,8 @@ import type { UaCard, UaWork } from "../cards/CardCatalog";
 import { CardGrid } from "../cards/CardGrid";
 import { cardColor, hasColor, searchText, unique } from "../cards/card-search";
 import { loadCards } from "../cards/card-source";
+import { orderByPrice, type PriceOrder } from "../prices/price-order";
+import { PriceSort } from "../prices/PriceSort";
 import { PriceSource } from "../prices/PriceSource";
 import { formatYen } from "../prices/shop-offers";
 import { usePrices } from "../prices/use-prices";
@@ -99,6 +101,7 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, set
   const [category, setCategory] = useState("all");
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [wantedOnly, setWantedOnly] = useState(false);
+  const [order, setOrder] = useState<PriceOrder>("none");
   const [selected, setSelected] = useState<UaCard | null>(null);
   const currentOwnedKinds = useMemo(() => cards.filter((card) => (entries[card.image]?.count || 0) > 0).length, [cards, entries]);
   const currentOwnedCopies = useMemo(() => cards.reduce((total, card) => total + (entries[card.image]?.count || 0), 0), [cards, entries]);
@@ -128,6 +131,7 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, set
     (!ownedEntries || (ownedEntries[card.image]?.count || 0) > 0) &&
     (!isWanted || isWanted(card) > 0)
   )), [cards, category, color, isWanted, needle, ownedEntries, rarity]);
+  const sortedCards = useMemo(() => orderByPrice(filteredCards, order, (card) => prices.find(card)?.sell), [filteredCards, order, prices]);
 
   const resetFilters = () => {
     setQuery("");
@@ -169,13 +173,16 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, set
           <div className="placeholder"><h2>卡牌资料读取失败</h2><p>{loadError}</p></div>
         ) : (
           <>
-            <p className="result-line">
-              已拥有 <strong>{currentOwnedKinds}</strong> / {cards.length} 种 · {currentOwnedCopies} 张 · 显示 {filteredCards.length} 张
-              <PriceSource prices={prices} />
-              {notice && <span role="status">{notice}</span>}
-            </p>
+            <div className="result-bar">
+              <p className="result-line">
+                已拥有 <strong>{currentOwnedKinds}</strong> / {cards.length} 种 · {currentOwnedCopies} 张 · 显示 {filteredCards.length} 张
+                <PriceSource prices={prices} />
+                {notice && <span role="status">{notice}</span>}
+              </p>
+              <PriceSort value={order} onChange={setOrder} />
+            </div>
             {filteredCards.length ? (
-              <CardGrid cards={filteredCards} listKey={[needle, rarity, color, category, ownedOnly, wantedOnly].join("|")}>
+              <CardGrid cards={sortedCards} listKey={[needle, rarity, color, category, ownedOnly, wantedOnly, order].join("|")}>
                 {(card) => <CollectionCard card={card} count={entries[card.image]?.count || 0} key={card.image} onCount={setCardCount} onSelect={setSelected} onWanted={setCardWanted} price={prices.find(card)?.sell ?? null} wanted={wantedCount(card)} />}
               </CardGrid>
             ) : (

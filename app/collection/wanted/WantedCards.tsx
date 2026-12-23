@@ -5,6 +5,8 @@ import { useCallback, useMemo, useState } from "react";
 import { CardDetail } from "../../components/CardDetail";
 import { copyText } from "../../components/copy-text";
 import { Icon } from "../../components/Icon";
+import { orderByPrice, type PriceOrder } from "../../prices/price-order";
+import { PriceSort } from "../../prices/PriceSort";
 import { PriceSource } from "../../prices/PriceSource";
 import { formatYen } from "../../prices/shop-offers";
 import { usePrices } from "../../prices/use-prices";
@@ -21,11 +23,13 @@ export function WantedCards() {
   const [kept, setKept] = useState<Record<string, CollectionEntry>>({});
   const [selected, setSelected] = useState<CollectionEntry | null>(null);
   const [copyState, setCopyState] = useState("");
+  const [order, setOrder] = useState<PriceOrder>("none");
   const listed = useMemo(() => {
     const items = new Map([...Object.values(kept), ...wanted].map((entry) => [entry.card.image, entry]));
     return [...items.values()].sort((a, b) => a.workCode.localeCompare(b.workCode) || a.card.image.localeCompare(b.card.image));
   }, [kept, wanted]);
   const prices = usePrices(listed.map((entry) => entry.workCode));
+  const inOrder = (items: CollectionEntry[]) => orderByPrice(items, order, (entry) => prices.find(entry.card)?.sell);
 
   const keep = (entry: CollectionEntry) => {
     setKept((current) => ({ ...current, [entry.card.image]: entry }));
@@ -33,7 +37,7 @@ export function WantedCards() {
     return { code: entry.workCode, name: entry.workName };
   };
   const copyList = () => {
-    copyText(shoppingList(wanted, prices)).then(() => setCopyState("已复制"), () => setCopyState("复制失败"));
+    copyText(shoppingList(inOrder(wanted), prices)).then(() => setCopyState("已复制"), () => setCopyState("复制失败"));
   };
   const closeDetail = useCallback(() => setSelected(null), []);
 
@@ -56,9 +60,12 @@ export function WantedCards() {
         <div className="placeholder" role="status"><span className="spinner" /></div>
       ) : listed.length ? (
         <>
-          <p className="result-line"><PriceSource prices={prices} /><span role="status">{copyState || notice}</span></p>
+          <div className="result-bar">
+            <p className="result-line"><PriceSource prices={prices} /><span role="status">{copyState || notice}</span></p>
+            <PriceSort value={order} onChange={setOrder} />
+          </div>
           <div className="card-grid">
-            {listed.map((entry) => {
+            {inOrder(listed).map((entry) => {
               const { card } = entry;
               const toBuy = wantedCount(card);
               return (

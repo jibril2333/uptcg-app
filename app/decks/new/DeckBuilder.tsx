@@ -14,6 +14,8 @@ import { cardImageUrl, cardThumbnailUrl } from "../../card-image";
 import { CardGrid, CardImage, CardNumber, CardPrice } from "../../cards/CardGrid";
 import { ANY_COLOR, cardCost, hasColor, isActionPoint, searchText, unique } from "../../cards/card-search";
 import { loadCards } from "../../cards/card-source";
+import { orderByPrice, type PriceOrder } from "../../prices/price-order";
+import { PriceSort } from "../../prices/PriceSort";
 import { PriceSource } from "../../prices/PriceSource";
 import { formatYen } from "../../prices/shop-offers";
 import { usePrices } from "../../prices/use-prices";
@@ -64,6 +66,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   const [category, setCategory] = useState("all");
   const [rarity, setRarity] = useState("all");
   const [parallelOnly, setParallelOnly] = useState(false);
+  const [order, setOrder] = useState<PriceOrder>("none");
   const [deckName, setDeckName] = useState("我的牌組");
   const [deckId, setDeckId] = useState("");
   const [deckEntries, setDeckEntries] = useState<Record<string, SavedDeckCard>>({});
@@ -158,6 +161,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     (rarity === "all" || card.rarity === rarity) &&
     (!parallelOnly || card.rarity?.includes("★") || card.imageFileName.includes("_p"))
   )), [cards, category, needle, parallelOnly, rarity, selectedColor]);
+  const sortedCards = useMemo(() => orderByPrice(filteredCards, order, (card) => prices.find(card)?.sell), [filteredCards, order, prices]);
 
   const energyCurve = useMemo(() => {
     const values = [0, 0, 0, 0, 0, 0];
@@ -384,9 +388,12 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
             <div className="placeholder"><h2>卡牌资料读取失败</h2><p>{loadError}</p></div>
           ) : (
             <>
-              <p className="result-line">{activeDataset?.setCode} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
+              <div className="result-bar">
+                <p className="result-line">{activeDataset?.setCode} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
+                <PriceSort value={order} onChange={setOrder} />
+              </div>
               {filteredCards.length ? (
-                <CardGrid cards={filteredCards} listKey={[activeDataset?.productKey, selectedColor, needle, category, rarity, parallelOnly].join("|")}>
+                <CardGrid cards={sortedCards} listKey={[activeDataset?.productKey, selectedColor, needle, category, rarity, parallelOnly, order].join("|")}>
                   {(card) => <BuilderCard card={card} key={card.image} limit={limits.get(cardNumber(card))} onAdd={addFromGrid} price={prices.find(card)?.sell ?? null} quantity={deckEntries[card.image]?.count || 0} />}
                 </CardGrid>
               ) : (
