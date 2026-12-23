@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { buildWorks } from "./card-data";
+import { KeepPlace } from "./components/KeepPlace";
 import { LegacyDataMigration } from "./components/LegacyDataMigration";
 import { SiteNavigation } from "./components/SiteNavigation";
 import { WorkThemeProvider } from "./components/WorkTheme";
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
     shortcut: "/assets/icon-small.png",
     apple: "/assets/icon-small.png",
   },
+  // Name beneath the icon on the home screen, from where it opens without the bars of the browser.
+  appleWebApp: { capable: true, title: "UPTCG", statusBarStyle: "default" },
 };
 
 // The tab bar reaches the lower edge of the screen, beneath the home indicator.
@@ -33,6 +36,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <WorkThemeProvider>
           <LegacyDataMigration seriesCodes={seriesCodes} />
+          <KeepPlace />
           <div className="site-shell">
             <SiteNavigation />
             {children}
