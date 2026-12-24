@@ -127,6 +127,31 @@ test("server-renders the homepage without the banner carousel", async () => {
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|火焰樹|貓貓TCG/);
 });
 
+test("the page may use the whole screen of a phone", async () => {
+  const html = await (await render()).text();
+  const tags = html.match(/<meta name="viewport"[^>]*>/g);
+  assert.deepEqual(tags, ['<meta name="viewport" content="width=device-width, viewport-fit=cover, initial-scale=1"/>']);
+  // The browser writes the tag again from the data of the page.
+  assert.ok(!html.includes("width=device-width, initial-scale"));
+});
+
+test("every page belongs to the app on the home screen", async () => {
+  const html = await (await render("/decks")).text();
+  // A browser takes the first link, and one without cookies fails behind a login page.
+  const links = html.match(/<link[^>]*rel="manifest"[^>]*>/g);
+  assert.equal(links?.length, 1);
+  assert.match(links[0], /href="\/manifest\.webmanifest"/);
+  assert.match(links[0], /crossorigin="use-credentials"/i);
+  const response = await render("/manifest.webmanifest");
+  assert.match(response.headers.get("content-type") ?? "", /^application\/manifest\+json/);
+  const manifest = await response.json();
+  assert.equal(manifest.name, "UA Deck Builder");
+  assert.equal(manifest.short_name, "UA Deck");
+  assert.equal(manifest.scope, "/");
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.start_url, undefined);
+});
+
 test("health endpoint verifies the database and loaded card catalog", async (t) => {
   const previousDatabase = globalThis.__UPTCG_DB__;
   globalThis.__UPTCG_DB__ = {

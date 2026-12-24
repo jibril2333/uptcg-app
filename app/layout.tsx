@@ -21,11 +21,11 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: SITE_SHORT_NAME, statusBarStyle: "default" },
 };
 
-// The tab bar reaches the lower edge of the screen, beneath the home indicator.
+// The page reaches the edges of the screen, beneath the home indicator and beside
+// the camera. vinext leaves viewportFit out of the tag, so it travels with the width.
 export const viewport: Viewport = {
-  width: "device-width",
+  width: "device-width, viewport-fit=cover",
   initialScale: 1,
-  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -36,6 +36,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="zh-Hant">
       <body>
+        {/* Asked for with cookies, since a login page may guard the site. */}
+        <link crossOrigin="use-credentials" href="/manifest.webmanifest" rel="manifest" />
         <WorkThemeProvider>
           <LegacyDataMigration seriesCodes={seriesCodes} />
           <KeepPlace />

@@ -13,9 +13,11 @@
   --condensed: "Avenir Next Condensed", "Bahnschrift SemiCondensed", "Roboto Condensed", "Arial Narrow", sans-serif;
   --gutter: 16px;
   --tab-bar: calc(54px + env(safe-area-inset-bottom));
-  /* Width of the navigation at the side, and the room between content and edges.
+  /* Width of the navigation on the left and on the right, and the room between
+     content and edges.
      The insets differ from side to side, on iPhone Duo as on a phone held sideways. */
   --side: 0px;
+  --rail: 0px;
   --edge-left: max(var(--gutter), env(safe-area-inset-left));
   --edge-right: max(var(--gutter), env(safe-area-inset-right));
   color-scheme: light;
@@ -309,17 +311,17 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .action-points > .placeholder { margin-top: 12px; }
 .deck-setup { padding-bottom: 116px; }
 .deck-setup h2 { padding-bottom: 12px; }
-.setup-bar { position: fixed; z-index: 30; right: 0; bottom: var(--tab-bar); left: var(--side); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 10px var(--edge-right) 10px var(--edge-left); border-top: 1px solid var(--line); background: var(--paper); }
+.setup-bar { position: fixed; z-index: 30; right: var(--rail); bottom: var(--tab-bar); left: var(--side); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 10px var(--edge-right) 10px var(--edge-left); border-top: 1px solid var(--line); background: var(--paper); }
 .setup-bar > strong { min-width: 0; flex: 1 1 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .setup-bar .energy-choice { margin-left: -6px; }
 
 /* Narrow screens: a bar above the tab bar that opens upwards. */
-.deck-editor { position: fixed; z-index: 35; right: 0; bottom: var(--tab-bar); left: var(--side); max-height: calc(100dvh - var(--tab-bar) - 44px - env(safe-area-inset-top)); display: flex; flex-direction: column; background: var(--paper); }
+.deck-editor { position: fixed; z-index: 35; right: var(--rail); bottom: var(--tab-bar); left: var(--side); max-height: calc(100dvh - var(--tab-bar) - 44px - env(safe-area-inset-top)); display: flex; flex-direction: column; background: var(--paper); }
 .deck-editor__handle { min-height: 52px; display: flex; flex: none; align-items: center; gap: 10px; padding: 0 var(--edge-right) 0 var(--edge-left); border: 0; color: #fff; background: var(--fill); text-align: left; }
 .deck-editor__handle > span:not(.energy-set) { min-width: 0; flex: 1; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .deck-editor__handle strong { font: 700 18px/1 var(--condensed); }
 .deck-editor[data-open], .deck-editor[data-open] .deck-editor__handle { border-radius: 14px 14px 0 0; }
-.deck-editor-backdrop { position: fixed; z-index: 34; inset: 0 0 var(--tab-bar) var(--side); background: rgb(18 21 27 / .56); touch-action: none; animation: dim .16s; }
+.deck-editor-backdrop { position: fixed; z-index: 34; inset: 0 var(--rail) var(--tab-bar) var(--side); background: rgb(18 21 27 / .56); touch-action: none; animation: dim .16s; }
 .deck-editor[data-open] .deck-editor__handle .icon { rotate: 180deg; }
 .deck-editor__scroll .deck-count { display: none; }
 .deck-editor:not([data-open]) > :is(.deck-editor__scroll, .deck-editor__actions) { display: none; }
@@ -455,13 +457,13 @@ a.row > .icon { color: var(--muted); }
   .work-header__title { align-self: end; padding-top: 64px; }
   .work-header__back { top: calc(14px + env(safe-area-inset-top)); left: calc(var(--edge-left) - 4px); }
   /* The same room on both sides keeps the sheet in the middle. */
-  .sheet-backdrop { --room: 28px; place-items: center; padding: max(var(--room), env(safe-area-inset-top)) max(var(--room), env(safe-area-inset-left), env(safe-area-inset-right)) max(var(--room), env(safe-area-inset-bottom)); }
+  .sheet-backdrop { --room: 28px; --room-below: max(var(--room), env(safe-area-inset-bottom)); place-items: center; padding: max(var(--room), env(safe-area-inset-top)) max(var(--room), env(safe-area-inset-left), env(safe-area-inset-right)) var(--room-below); }
   .card-sheet__close { right: 12px; }
   .card-sheet { width: min(860px, 100%); max-height: 100%; border-radius: 10px; }
   .card-sheet__scroll { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .card-sheet__image { padding: 28px; }
   /* The whole card stays in view beside its text. */
-  .card-sheet__image img { position: sticky; top: 28px; width: min(100%, (100dvh - 112px) * 600 / 838); }
+  .card-sheet__image img { position: sticky; top: 28px; width: min(100%, (100dvh - 84px - var(--room-below)) * 600 / 838); }
   .card-sheet__content { padding: 28px 32px 28px 28px; }
   .card-sheet h2 { padding-right: 40px; font-size: 20px; }
 }
@@ -482,8 +484,9 @@ a.row > .icon { color: var(--muted); }
 }
 
 /* The navigation moves to the side: a rail on an open iPhone Duo and wherever
-   a tab bar would take too much of the height. */
-@media (min-width: 820px), (min-width: 560px) and (max-height: 500px) {
+   a tab bar would take too much of the height. The last size is a closed
+   iPhone Duo upright, opened from the home screen. */
+@media (min-width: 820px), (min-width: 560px) and (max-height: 500px), (pointer: coarse) and (min-width: 441px) and (max-width: 559px) and (min-height: 600px) and (max-height: 700px) {
   :root { --side: calc(76px + env(safe-area-inset-left)); --edge-left: var(--gutter); --tab-bar: 0px; }
   .site-shell { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); }
   .main { padding-bottom: 60px; }
@@ -495,6 +498,8 @@ a.row > .icon { color: var(--muted); }
   .sidebar nav a { display: grid; place-content: center; justify-items: center; gap: 3px; border-radius: 7px; color: #3d444f; font-size: 11px; font-weight: 550; line-height: 1.2; white-space: nowrap; }
   .sidebar .icon { width: 22px; height: 22px; }
   .sidebar nav a[aria-current] { color: #fff; background: var(--fill); font-weight: 650; }
+  /* No tab bar keeps these clear of the home indicator. */
+  .setup-bar, .deck-editor__actions { padding-bottom: max(10px, env(safe-area-inset-bottom) - 8px); }
 }
 
 /* Two panes: the cards and the deck side by side. */
@@ -579,7 +584,7 @@ a.row > .icon { color: var(--muted); }
   .work-header__back { top: calc(50% - 20px); }
   .sheet-backdrop { --room: 12px; }
   .card-sheet__image { padding: 16px; }
-  .card-sheet__image img { top: 16px; width: min(100%, (100dvh - 56px) * 600 / 838); }
+  .card-sheet__image img { top: 16px; width: min(100%, (100dvh - 44px - var(--room-below)) * 600 / 838); }
   .card-sheet__content { padding: 18px 24px 20px; }
 }
 @media (max-height: 500px) and (min-width: 560px) {
@@ -598,10 +603,51 @@ a.row > .icon { color: var(--muted); }
 /* There the deck bar floats as the address bar does, and an open deck has
    nothing but its own ground below it. */
 @media (max-height: 500px) and (min-width: 560px) and (max-width: 819px) {
-  .deck-editor:not([data-open]) { right: var(--edge-right); bottom: 8px; left: calc(var(--side) + var(--edge-left)); background: none; }
+  .deck-editor:not([data-open]) { right: calc(var(--rail) + var(--edge-right)); bottom: max(8px, env(safe-area-inset-bottom) - 12px); left: calc(var(--side) + var(--edge-left)); background: none; }
   .deck-editor:not([data-open]) .deck-editor__handle { padding: 0 16px; border-radius: 12px; box-shadow: 0 2px 10px rgb(18 21 27 / .3); }
   .work-theme-root:has(.deck-editor[data-open]) { background: var(--paper); }
   .builder:has(.deck-editor[data-open]) .card-grid { visibility: hidden; }
+}
+
+/* An open iPhone Duo turned sideways keeps a strip above the viewport, where
+   the page scrolls by. The navigation continues up there. */
+@media (pointer: coarse) and (min-width: 820px) {
+  .work-theme-root { background: var(--ground) linear-gradient(var(--paper), var(--paper)) 0 0 / var(--side) 100% repeat-y; }
+}
+
+/* ---------- iPhone Duo, closed, from the home screen ---------- */
+/* Without the controls of Safari the page has the whole screen, 678 x 466 or
+   466 x 678, and the column those controls stand in is free but for the camera
+   and, upright, the clock and the signal. The navigation takes that column. It
+   is on the right, or on the left when the phone is turned the other way;
+   --turned is 1px then and 0px otherwise. In Safari the page is 594 or 382 wide
+   and none of this applies. The sizes decide because iOS reports the display
+   mode "browser" for such a page. */
+@media (pointer: coarse) and (min-width: 640px) and (max-width: 819px) and (min-height: 441px) and (max-height: 500px), (pointer: coarse) and (min-width: 441px) and (max-width: 559px) and (min-height: 600px) and (max-height: 700px) {
+  :root {
+    --turned: clamp(0px, (env(safe-area-inset-left) - env(safe-area-inset-right)) * 99, 1px);
+    --column: max(76px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --side: min(var(--column), var(--turned) * 999);
+    --rail: calc(var(--column) - var(--side));
+    --edge-right: var(--gutter);
+  }
+  .site-shell { grid-template-columns: var(--side) minmax(0, 1fr) var(--rail); }
+  .main { grid-column: 2; padding-bottom: 96px; }
+  .work-theme-root { background: var(--ground); }
+  .brand { display: none; }
+  /* Its middle is the middle of the camera, 49px from the edge of the screen. */
+  .sidebar { position: fixed; z-index: 20; left: max(0px, 100vw - var(--column) - var(--turned) * 9999); width: var(--column); padding: 166px calc(17px - var(--turned) * 13) 30px calc(3px + var(--turned) * 13); }
+  .sheet-backdrop { padding-right: var(--rail); padding-left: var(--side); }
+  .card-sheet__close { right: 12px; }
+  .deck-editor:not([data-open]) { right: calc(var(--rail) + var(--edge-right)); bottom: max(8px, env(safe-area-inset-bottom) - 12px); left: calc(var(--side) + var(--edge-left)); background: none; }
+  .deck-editor:not([data-open]) .deck-editor__handle { padding: 0 16px; border-radius: 12px; box-shadow: 0 2px 10px rgb(18 21 27 / .3); }
+}
+@media (pointer: coarse) and (min-width: 640px) and (max-width: 819px) and (min-height: 441px) and (max-height: 500px) {
+  /* The camera is at the lower end, or at the upper end when turned. */
+  .sidebar { padding-top: calc(8px + var(--turned) * 70); padding-bottom: calc(78px - var(--turned) * 66); }
+  .sheet-backdrop { padding-right: calc(var(--rail) + var(--room)); padding-left: calc(var(--side) + var(--room)); }
+  /* Five cards in a row. */
+  .card-grid { grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); }
 }
 
 /* ---------- Fingers ---------- */
