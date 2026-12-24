@@ -83,8 +83,8 @@ const catalog = {
   ],
 };
 
-async function render(pathname = "/") {
-  globalThis.__UPTCG_CARD_CATALOG__ = catalog;
+async function render(pathname = "/", cards = catalog) {
+  globalThis.__UPTCG_CARD_CATALOG__ = cards;
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
   workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
   const { default: worker } = await import(workerUrl.href);
@@ -105,7 +105,7 @@ test("server-renders the homepage without the banner carousel", async () => {
   assert.match(html, /<title>UA Deck Builder<\/title>/);
   assert.match(html, /我的置頂/);
   assert.match(html, /所有系列/);
-  assert.match(html, /64<!-- --> 個/);
+  assert.match(html, /65<!-- --> 個/);
   assert.match(html, /置顶 無職轉生/);
   assert.match(html, /href="\/cards\?series=MST"/);
   assert.match(html, /href="\/cards\?series=EVA"/);
@@ -188,6 +188,21 @@ test("server-renders the locally cached official card catalog", async () => {
   assert.doesNotMatch(html, /src="[^"]*UA60BT_NEW-1-001/);
   assert.match(html, /新規作品タイトル/);
   assert.match(html, /UNION ARENA 官方卡表/);
+});
+
+test("a work that only has promotion cards goes by its own name", async () => {
+  const promotion = catalog.series.find((item) => item.productKey === "promo-eva");
+  const works = ["MKR", "NEW"].map((workCode) => ({
+    ...promotion,
+    productKey: `promo-${workCode.toLowerCase()}`,
+    seriesId: `570901-${workCode}`,
+    workCode,
+    workTitle: workCode === "MKR" ? "魔法科高校の劣等生" : "新作",
+  }));
+  const html = await (await render("/cards", { series: works })).text();
+  assert.match(html, /<strong>魔法科高中的劣等生<\/strong>/);
+  assert.match(html, /<strong>新作<\/strong>/);
+  assert.doesNotMatch(html, /<strong>プロモーションカード<\/strong>/);
 });
 
 test("server-renders the official rules and current restriction table", async (t) => {

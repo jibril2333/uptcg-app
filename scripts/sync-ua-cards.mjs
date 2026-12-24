@@ -144,16 +144,20 @@ function workCodeFromCardNo(cardNo = "") {
   const titlePart = cardNo.split("/")[1] ?? "";
   if (/^IMS_AP/i.test(titlePart)) return "IMS";
   const candidate = titlePart.match(/^([A-Z0-9]+)/i)?.[1]?.toUpperCase() ?? "";
-  return candidate && !/^\d+$/.test(candidate) ? candidate : "UNI";
+  // Cards of UNION ARENA itself carry a year in this place: 2025-AP01, UAR2627-001.
+  return candidate && !/^(UAR)?\d+$/.test(candidate) ? candidate : "UNI";
+}
+
+function mostFrequent(values) {
+  const counts = new Map();
+  for (const value of values) {
+    if (value) counts.set(value, (counts.get(value) || 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
 }
 
 function inferWorkCode(cards) {
-  const counts = new Map();
-  for (const card of cards) {
-    const workCode = workCodeFromCardNo(card.cardNo);
-    if (workCode) counts.set(workCode, (counts.get(workCode) || 0) + 1);
-  }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  return mostFrequent(cards.map((card) => workCodeFromCardNo(card.cardNo)));
 }
 
 /** 全 marks cards that energy of every color pays for. */
@@ -251,6 +255,7 @@ function summaryFromData(data, productKey) {
     ...(data.sourceSeriesId ? { sourceSeriesId: data.sourceSeriesId } : {}),
     syncedAt: data.syncedAt,
     workCode: data.workCode || inferWorkCode(data.cards),
+    workTitle: mostFrequent(data.cards.map((card) => card.title)),
   };
 }
 
@@ -289,7 +294,9 @@ async function reuseCachedMixedSeries(catalog, seriesId, listHtml = null) {
     for (const cached of cachedItems) {
       const data = JSON.parse(await readFile(resolveDataFile(cached.dataFile), "utf8"));
       if (!data.cards?.length || data.cards.length !== data.cardCount) return null;
-      const workCode = data.workCode || inferWorkCode(data.cards);
+      const workCode = inferWorkCode(data.cards);
+      // The cards belong to another work by now and have to be grouped again.
+      if (data.workCode && data.workCode !== workCode) return null;
       const { productKey } = mixedProductIdentity(seriesId, workCode);
       if (!(await hasCompleteProductData(data, productKey))) return null;
       loaded.push({ data, workCode });

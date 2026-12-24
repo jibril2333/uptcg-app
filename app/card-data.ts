@@ -30,7 +30,10 @@ export function buildWorks(catalog: UaCatalog = globalThis.__UPTCG_CARD_CATALOG_
     .map((code) => {
       const item = knownSeries.get(code);
       const datasets = sortDatasets(productCatalog.filter((dataset) => dataset.workCode === code));
-      const originalName = datasets[0]?.productName.replace(/【[^】]+】/g, "").trim() || code;
+      const [first] = datasets;
+      // Promotion cards may come out before the first product of a work.
+      const originalName = (supplemental(first.productKey) && first.workTitle)
+        || first.productName.replace(/【[^】]+】/g, "").trim() || code;
       return {
         code,
         datasets,

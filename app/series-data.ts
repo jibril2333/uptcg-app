@@ -14,6 +14,7 @@ export function officialCover(code: string) {
 /** Newest first. Works that are not listed appear under their official name. */
 export const series: SeriesItem[] = [
   { code: "JBA", name: "JOJO的奇妙冒險", ext: "jpg" },
+  { code: "MKR", name: "魔法科高中的劣等生" },
   { code: "ICG", name: "草莓100%", ext: "jpg" },
   { code: "UPD", name: "賽馬娘 Pretty Derby", ext: "jpg" },
   { code: "DGM", name: "驅魔少年", ext: "jpg" },

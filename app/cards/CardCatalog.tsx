@@ -49,6 +49,8 @@ export type UaDataset = {
   setCode: string;
   syncedAt: string;
   workCode: string;
+  /** Name of the work as printed on the cards. */
+  workTitle?: string;
 };
 
 export type UaWork = {
