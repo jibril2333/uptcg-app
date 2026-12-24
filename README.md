@@ -28,7 +28,7 @@ docker run -d --name uptcg -p 3002:3000 -v uptcg-data:/data ghcr.io/jibril2333/u
 docker compose up -d
 ```
 
-> 应用不含登录功能，任何能访问的人都可以修改资料。对外开放前请在前面加一层登录保护，例如 Cloudflare Access。
+> 应用不含登录功能，任何能访问的人都可以修改资料。对外开放前请在前面加一层登录保护，例如 Cloudflare Access。iOS 应用经 `GET /api/app-login` 取得 Cloudflare Access 的登录凭证。
 
 ### 数据
 
