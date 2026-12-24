@@ -404,6 +404,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
         </div>
       </section>
 
+      {isEditorOpen && <div className="deck-editor-backdrop" role="presentation" onClick={() => setIsEditorOpen(false)} />}
       <aside className="deck-editor" aria-label="牌组编辑器" data-open={isEditorOpen || undefined}>
         <button className="deck-editor__handle" type="button" aria-expanded={isEditorOpen} aria-controls="deck-editor-body" onClick={() => setIsEditorOpen((value) => !value)}>
           <EnergyTokens codes={colors.map(({ code }) => code)} /><span>{deckName}</span><strong>{totalCount} / {DECK_SIZE} 张</strong><Icon name="up" />
