@@ -24,6 +24,7 @@ export default function SettingsPage() {
         productCount={datasets.length}
         seriesCodes={works.map((work) => work.code)}
         syncedAt={syncedAt}
+        version={process.env.UPTCG_VERSION || "development"}
         workCount={works.length}
       />
     </main>

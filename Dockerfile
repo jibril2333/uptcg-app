@@ -19,6 +19,7 @@ RUN npm run build
 FROM node:24-alpine AS runtime
 
 ARG GIT_SHA=development
+ARG APP_VERSION=development
 
 ENV NODE_ENV=production
 ENV PORT=3000
@@ -26,10 +27,12 @@ ENV UPTCG_DB_PATH=/data/uptcg.sqlite
 ENV UPTCG_CARD_DATA_DIR=/data/card-data
 ENV UPTCG_CARD_ASSET_DIR=/data/card-assets
 ENV UPTCG_GIT_SHA=${GIT_SHA}
+ENV UPTCG_VERSION=${APP_VERSION}
 WORKDIR /app
 
 LABEL org.opencontainers.image.source="https://github.com/jibril2333/uptcg-app"
 LABEL org.opencontainers.image.revision=${GIT_SHA}
+LABEL org.opencontainers.image.version=${APP_VERSION}
 # Read by a Homepage dashboard. The address differs between installations, so
 # homepage.href belongs on the container.
 LABEL homepage.group="本地服务" \

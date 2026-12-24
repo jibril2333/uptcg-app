@@ -355,7 +355,9 @@ test("server-renders the wanted cards under the collection", async () => {
   assert.doesNotMatch(html, /¥0/);
 });
 
-test("server-renders personal settings and backup controls", async () => {
+test("server-renders personal settings and backup controls", async (t) => {
+  t.after(() => { delete process.env.UPTCG_VERSION; });
+  process.env.UPTCG_VERSION = "2026.01.02-abcdef0";
   const response = await render("/settings");
   assert.equal(response.status, 200);
   const html = await response.text();
@@ -363,6 +365,7 @@ test("server-renders personal settings and backup controls", async () => {
   assert.match(html, /数据概览/);
   assert.match(html, /导出备份/);
   assert.match(html, /恢复备份/);
+  assert.match(html, /版本<\/span><output>2026\.01\.02-abcdef0<\/output>/);
   assert.match(html, /卡牌数据/);
   assert.match(html, /检查更新/);
   assert.match(html, /自动更新/);

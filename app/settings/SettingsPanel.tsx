@@ -154,12 +154,14 @@ export function SettingsPanel({
   productCount,
   seriesCodes,
   syncedAt,
+  version,
   workCount,
 }: {
   cardCount: number;
   productCount: number;
   seriesCodes: string[];
   syncedAt: string;
+  version: string;
   workCount: number;
 }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -412,6 +414,13 @@ export function SettingsPanel({
           )}
         </div>
         {notice && <p className="notice" role="status">{notice}</p>}
+      </section>
+
+      <section aria-labelledby="settings-about-title">
+        <header><h2 id="settings-about-title">关于</h2></header>
+        <div className="group">
+          <div className="row"><span>版本</span><output>{version}</output></div>
+        </div>
       </section>
     </div>
   );

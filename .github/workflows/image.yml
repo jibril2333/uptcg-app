@@ -55,6 +55,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # 设定页显示的版本号:提交日期(日本时间)加提交编号的前 7 位。
+      - name: Name the version
+        id: version
+        run: echo "version=$(TZ=Asia/Tokyo git show -s --format=%cd --date=format-local:%Y.%m.%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
       # 只按 digest 推送、不打标签:两个架构各自都不是完整镜像,由 merge 统一打标签。
       - name: Build and push by digest
         id: build
@@ -64,6 +69,7 @@ jobs:
           platforms: ${{ matrix.platform }}
           build-args: |
             GIT_SHA=${{ github.sha }}
+            APP_VERSION=${{ steps.version.outputs.version }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch }}
           cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache-${{ matrix.arch }},mode=max
