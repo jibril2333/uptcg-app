@@ -167,6 +167,7 @@ test("health endpoint verifies the database and loaded card catalog", async (t) 
   assert.deepEqual(await response.json(), {
     ok: true,
     productCount: 6,
+    release: "development",
     version: "development",
   });
 });

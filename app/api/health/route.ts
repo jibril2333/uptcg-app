@@ -1,6 +1,7 @@
 import { getStorageDatabase, jsonResponse } from "@/db/storage";
 
 const version = process.env.UPTCG_GIT_SHA || "development";
+const release = process.env.UPTCG_VERSION || "development";
 
 export async function GET() {
   try {
@@ -15,6 +16,7 @@ export async function GET() {
     return jsonResponse({
       ok: true,
       productCount: catalog.series.length,
+      release,
       version,
     });
   } catch {
