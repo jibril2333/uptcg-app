@@ -13,6 +13,7 @@ const paths = {
   up: "m5 14.5 7-7 7 7",
   close: "m6 6 12 12M18 6 6 18",
   external: "M8 16 16.5 7.5M9 7h8v8",
+  info: "M12 10v9M12 5v.1",
   plus: "M12 5v14M5 12h14",
   check: "m5 12.5 4.5 4.5L19 7.5",
   download: "M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14",

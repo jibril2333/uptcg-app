@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createActionPointList } from "../scripts/action-points.mjs";
+import { createCardList } from "../scripts/card-list.mjs";
 
 test("action point cards are gathered from every readable product", async (context) => {
   const cardAssetRoot = await mkdtemp(path.join(tmpdir(), "uptcg-ap-"));
@@ -17,7 +18,7 @@ test("action point cards are gathered from every readable product", async (conte
   await write("bbb", [card("/cards/bbb/ap1.png", "アクションポイント"), card("/cards/aaa/ap1.png", "アクションポイント")]);
   const product = (key, workCode) => ({ dataUrl: `/cards/${key}/data.json`, workCode });
   let catalog = { series: [product("aaa", "AAA"), product("bbb", "BBB"), product("missing", "CCC")] };
-  const list = createActionPointList({ cardAssetRoot, getCatalog: () => catalog });
+  const list = createActionPointList(createCardList({ cardAssetRoot, getCatalog: () => catalog }));
 
   const items = await list();
   assert.deepEqual(items.map((item) => item.card.image), ["/cards/aaa/ap1.png", "/cards/bbb/ap1.png"]);

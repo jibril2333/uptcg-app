@@ -46,7 +46,9 @@ async function fetchDecks() {
   const response = await fetch("/api/decks", { cache: "no-store" });
   if (!response.ok) throw new Error("database_read_failed");
   const value = await response.json() as { decks?: SavedDeck[] };
-  return Array.isArray(value.decks) ? value.decks : [];
+  // Taking an unknown answer for no decks would lead to writing it back that way.
+  if (!Array.isArray(value.decks)) throw new Error("database_read_failed");
+  return value.decks;
 }
 
 async function writeDecks(decks: SavedDeck[]) {
@@ -91,6 +93,42 @@ export async function storeDecks(decks: SavedDeck[]) {
   await writeDecks(decks);
   cacheDecks(decks);
   window.localStorage.setItem(DECK_MIGRATION_KEY, "1");
+}
+
+/** The deck in the database is not the one the changes were made to. */
+export class DeckChangedError extends Error {}
+
+let lastChange: Promise<unknown> = Promise.resolve();
+
+/**
+ * All decks are written at once. They are read right before, as a page that has
+ * been open for a while does not know the decks saved elsewhere since. Without
+ * an answer nothing is written. Returns the decks as they are now.
+ */
+function changeDecks(change: (decks: SavedDeck[]) => SavedDeck[]): Promise<SavedDeck[]> {
+  const result = lastChange.then(async () => {
+    const decks = change(await fetchDecks());
+    await storeDecks(decks);
+    return decks;
+  });
+  lastChange = result.catch(() => undefined);
+  return result;
+}
+
+export function removeDeck(id: string) {
+  return changeDecks((decks) => decks.filter((deck) => deck.id !== id));
+}
+
+/**
+ * Puts a deck first. `basedOn` is the moment of the version it was made from, or
+ * null for a new deck; another version in the database is kept unless `overwrites`.
+ */
+export function saveDeck(deck: SavedDeck, basedOn: string | null, overwrites = false) {
+  return changeDecks((decks) => {
+    const current = decks.find((item) => item.id === deck.id);
+    if (!overwrites && basedOn !== null && current?.updatedAt !== basedOn) throw new DeckChangedError();
+    return [deck, ...decks.filter((item) => item.id !== deck.id)];
+  });
 }
 
 export function deckCardCount(deck: SavedDeck) {

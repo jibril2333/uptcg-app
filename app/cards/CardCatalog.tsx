@@ -1,9 +1,10 @@
 "use client";
 
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { CardDetail } from "../components/CardDetail";
-import { EnergyChoice } from "../components/energy";
-import { FilterBar, FilterSelect, FilterToggle, ProductTabs } from "../components/FilterBar";
+import { CardFilterBar } from "../components/CardFilterBar";
+import { ProductTabs } from "../components/FilterBar";
+import { Icon } from "../components/Icon";
 import { SeriesHero, SeriesPicker } from "../components/SeriesHero";
 import { useSelectedWork } from "../components/work-selection";
 import { useWorkTheme } from "../components/WorkTheme";
@@ -11,10 +12,11 @@ import { orderByPrice, type PriceOrder } from "../prices/price-order";
 import { PriceSort } from "../prices/PriceSort";
 import { PriceSource } from "../prices/PriceSource";
 import { useCollection } from "../collection/use-collection";
-import { usePrices } from "../prices/use-prices";
+import { usePrices, usePricesOnDemand } from "../prices/use-prices";
 import { CardGrid, CardImage, CardNumber, CardPrice } from "./CardGrid";
-import { cardColor, hasColor, searchText, unique } from "./card-search";
+import { filterOptions, isFiltering, matchesFilter, NO_FILTER } from "./card-filter";
 import { loadCards } from "./card-source";
+import { useCardSearch, type CardSearch } from "./use-card-search";
 
 export type UaCard = {
   ap?: string;
@@ -61,9 +63,20 @@ export type UaWork = {
   originalName: string;
 };
 
-const CatalogCard = memo(function CatalogCard({ card, onSelect, price }: { card: UaCard; onSelect: (card: UaCard) => void; price: number | null }) {
+const CatalogCard = memo(function CatalogCard({ card, onSelect, onStay, price }: { card: UaCard; onSelect: (card: UaCard) => void; onStay?: (card: UaCard) => void; price: number | null }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!onStay || !button.current) return;
+    let timer = 0;
+    const observer = new IntersectionObserver(([entry]) => {
+      window.clearTimeout(timer);
+      if (entry.isIntersecting) timer = window.setTimeout(() => { observer.disconnect(); onStay(card); }, 500);
+    });
+    observer.observe(button.current);
+    return () => { window.clearTimeout(timer); observer.disconnect(); };
+  }, [card, onStay]);
   return (
-    <button className="card" type="button" onClick={() => onSelect(card)}>
+    <button className="card" type="button" onClick={() => onSelect(card)} ref={button}>
       <span className="card__image"><CardImage card={card} /></span>
       <strong>{card.name}</strong>
       <CardNumber card={card} />
@@ -74,42 +87,110 @@ const CatalogCard = memo(function CatalogCard({ card, onSelect, price }: { card:
 
 export function CardCatalog({ works }: { works: UaWork[] }) {
   const { close, open, work: selectedWork } = useSelectedWork(works);
-  const totalCards = works.reduce(
-    (workTotal, work) => workTotal + work.datasets.reduce((total, dataset) => total + dataset.cardCount, 0),
-    0,
-  );
+  const totalCards = works.reduce((total, work) => total + cardCount(work), 0);
+  const [query, setQuery] = useState("");
+  const { found, more } = useCardSearch(query);
+  const foundWorks = useMemo(() => found && works.filter((work) => found.works.includes(work.code)), [found, works]);
   useWorkTheme(selectedWork?.code);
 
   if (selectedWork) return <WorkCards key={selectedWork.code} work={selectedWork} onBack={close} />;
   return (
     <>
-      <header className="page-header">
+      <header className="page-header page-header--stacked">
         <h1>系列卡表</h1>
-        <p className="stat-line"><span><strong>{works.length}</strong> 个作品</span><span><strong>{totalCards.toLocaleString("zh-CN")}</strong> 张卡牌</span></p>
+        <p className="stat-line"><span><strong>{(foundWorks ?? works).length}</strong> 个作品</span><span><strong>{(found?.total ?? totalCards).toLocaleString("zh-CN")}</strong> 张卡牌</span></p>
+        <div className="page-header__actions">
+          <label className="search-field">
+            <Icon name="search" />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="作品、卡名、编号或效果" aria-label="搜索作品和卡牌" />
+          </label>
+        </div>
       </header>
-      <SeriesPicker
-        works={works}
-        verb="卡表"
-        onSelect={open}
-        describe={(work) => `${work.datasets.length} 个产品 · ${work.datasets.reduce((total, dataset) => total + dataset.cardCount, 0)} 张`}
-      />
+      {!query.trim() ? (
+        <SeriesPicker works={works} verb="卡表" onSelect={open} describe={describeWork} />
+      ) : !found || !foundWorks ? (
+        <div className="placeholder" role="status"><span className="spinner" /></div>
+      ) : found.hasFailed ? (
+        <div className="placeholder"><h2>搜索失败</h2></div>
+      ) : !foundWorks.length && !found.total ? (
+        <div className="placeholder"><h2>暂无搜索结果</h2></div>
+      ) : (
+        <SearchResults found={found} foundWorks={foundWorks} onMore={more} onOpen={open} works={works} />
+      )}
+    </>
+  );
+}
+
+const cardCount = (work: UaWork) => work.datasets.reduce((total, dataset) => total + dataset.cardCount, 0);
+const describeWork = (work: UaWork) => `${work.datasets.length} 个产品 · ${cardCount(work)} 张`;
+
+/** Works and cards with the words that were searched for. */
+function SearchResults({ found, foundWorks, onMore, onOpen, works }: {
+  found: CardSearch;
+  foundWorks: UaWork[];
+  onMore: () => void;
+  onOpen: (work: UaWork) => void;
+  works: UaWork[];
+}) {
+  const { entries, isReady, setCount, setWanted, wantedCount } = useCollection();
+  const { ask, prices } = usePricesOnDemand();
+  const [selected, setSelected] = useState<UaCard | null>(null);
+  const cards = useMemo(() => found.cards.map(({ card }) => card), [found]);
+  const workOf = useMemo(() => {
+    const byCode = new Map(works.map((work) => [work.code, work]));
+    return new Map(found.cards.map(({ card, workCode }) => [card.image, byCode.get(workCode) ?? { code: workCode, name: workCode }]));
+  }, [found, works]);
+  const latestWorkOf = useRef(workOf);
+  useEffect(() => { latestWorkOf.current = workOf; });
+  // Cards keep one handler, so another price renders only its cards.
+  const askForPrice = useCallback((card: UaCard) => {
+    const work = latestWorkOf.current.get(card.image);
+    if (work) ask(work.code);
+  }, [ask]);
+  const closeDetail = useCallback(() => setSelected(null), []);
+  const work = selected && workOf.get(selected.image);
+
+  return (
+    <>
+      {foundWorks.length > 0 && (
+        <section className="series-section" aria-labelledby="found-works-title">
+          <header><h2 id="found-works-title">作品</h2><span>{foundWorks.length} 个</span></header>
+          <SeriesPicker works={foundWorks} verb="卡表" onSelect={onOpen} describe={describeWork} />
+        </section>
+      )}
+      {found.total > 0 && (
+        <section className="series-section" aria-labelledby="found-cards-title">
+          <header><h2 id="found-cards-title">卡牌</h2><span>{found.total.toLocaleString("zh-CN")} 张</span></header>
+          <p className="result-line"><PriceSource prices={prices} /></p>
+          <CardGrid cards={cards} listKey={found.query} onEnd={cards.length < found.total ? onMore : undefined}>
+            {(card) => <CatalogCard card={card} key={card.image} onSelect={setSelected} onStay={askForPrice} price={prices.find(card)?.sell ?? null} />}
+          </CardGrid>
+        </section>
+      )}
+      {selected && work && (
+        <CardDetail
+          card={selected}
+          onClose={closeDetail}
+          onOwned={(count) => setCount(selected, count, work)}
+          onWanted={(count) => setWanted(selected, count, work)}
+          owned={isReady ? entries[selected.image]?.count ?? 0 : null}
+          wanted={isReady ? wantedCount(selected) : null}
+          workCode={work.code}
+        />
+      )}
     </>
   );
 }
 
 function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
   const { datasets } = work;
-  const { isReady, setWanted, wantedCount } = useCollection();
+  const { entries, isReady, setCount, setWanted, wantedCount } = useCollection();
   const prices = usePrices([work.code]);
   const [activeProduct, setActiveProduct] = useState("");
   const [cards, setCards] = useState<UaCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [query, setQuery] = useState("");
-  const [rarity, setRarity] = useState("all");
-  const [color, setColor] = useState("all");
-  const [category, setCategory] = useState("all");
-  const [parallelOnly, setParallelOnly] = useState(false);
+  const [filter, setFilter] = useState(NO_FILTER);
   const [order, setOrder] = useState<PriceOrder>("none");
   const [selected, setSelected] = useState<UaCard | null>(null);
   // A single product is all there is; it goes by its own name.
@@ -118,21 +199,13 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
     [activeProduct, datasets],
   );
   const officialListUrl = activeDataset?.officialListUrl ?? datasets[0]?.officialListUrl;
-  const selectedCardTotal = datasets.reduce((total, dataset) => total + dataset.cardCount, 0);
+  const selectedCardTotal = cardCount(work);
 
-  const resetCatalog = () => {
-    setQuery("");
-    setRarity("all");
-    setColor("all");
-    setCategory("all");
-    setParallelOnly(false);
-    setSelected(null);
-  };
-
+  /** The words searched for stay while products change. */
   const selectDataset = (productKey: string) => {
     setActiveProduct(productKey);
     setCards([]);
-    resetCatalog();
+    setFilter(({ query }) => ({ ...NO_FILTER, query }));
   };
 
   useEffect(() => {
@@ -154,23 +227,13 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
     return () => { cancelled = true; };
   }, [activeDataset, datasets]);
 
-  const rarityOptions = useMemo(() => unique(cards.map((card) => card.rarity)), [cards]);
-  const categoryOptions = useMemo(() => unique(cards.map((card) => card.category)), [cards]);
-  const colorOptions = useMemo(() => unique(cards.map(cardColor)), [cards]);
-
+  const options = useMemo(() => filterOptions(cards), [cards]);
   // Typing stays responsive; the list follows when there is time.
-  const needle = useDeferredValue(query).trim().toLocaleLowerCase("ja");
-  const filteredCards = useMemo(() => cards.filter((card) => (
-    (!needle || searchText(card).includes(needle)) &&
-    (rarity === "all" || card.rarity === rarity) &&
-    (color === "all" || hasColor(card, color)) &&
-    (category === "all" || card.category === category) &&
-    (!parallelOnly || card.rarity?.includes("★") || card.imageFileName.includes("_p"))
-  )), [cards, category, color, needle, parallelOnly, rarity]);
+  const applied = useDeferredValue(filter);
+  const filteredCards = useMemo(() => cards.filter((card) => matchesFilter(card, applied)), [applied, cards]);
   const sortedCards = useMemo(() => orderByPrice(filteredCards, order, (card) => prices.find(card)?.sell), [filteredCards, order, prices]);
 
   const closeDetail = useCallback(() => setSelected(null), []);
-  const isFiltered = Boolean(query) || rarity !== "all" || color !== "all" || category !== "all" || parallelOnly;
 
   return (
     <>
@@ -182,12 +245,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
 
       <div className="toolbar">
         <ProductTabs activeKey={activeDataset?.productKey} cardCount={selectedCardTotal} datasets={datasets} onSelect={selectDataset} />
-        <FilterBar query={query} setQuery={setQuery} placeholder="卡名、编号或效果" isFiltered={isFiltered} onReset={resetCatalog}>
-          <EnergyChoice canClear available={colorOptions} value={color} onChange={(code) => setColor(code || "all")} />
-          <FilterSelect label="稀有度" allLabel="全部稀有度" options={rarityOptions} value={rarity} onChange={setRarity} />
-          <FilterSelect label="卡牌类型" allLabel="全部类型" options={categoryOptions} value={category} onChange={setCategory} />
-          <FilterToggle checked={parallelOnly} onChange={setParallelOnly}>平行卡</FilterToggle>
-        </FilterBar>
+        <CardFilterBar filter={filter} isFiltered={isFiltering(filter)} onChange={(change) => setFilter((current) => ({ ...current, ...change }))} onReset={() => setFilter(NO_FILTER)} options={options} />
       </div>
 
       <section className="card-area" aria-label={`${work.name}卡牌目录`}>
@@ -202,7 +260,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
               <PriceSort value={order} onChange={setOrder} />
             </div>
             {filteredCards.length ? (
-              <CardGrid cards={sortedCards} listKey={[activeProduct, needle, rarity, color, category, parallelOnly, order].join("|")}>
+              <CardGrid cards={sortedCards} listKey={[activeProduct, ...Object.values(applied), order].join("|")}>
                 {(card) => <CatalogCard card={card} key={card.image} onSelect={setSelected} price={prices.find(card)?.sell ?? null} />}
               </CardGrid>
             ) : (
@@ -212,7 +270,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
         )}
       </section>
 
-      {selected && <CardDetail card={selected} onClose={closeDetail} onWanted={(count) => setWanted(selected, count, work)} wanted={isReady ? wantedCount(selected) : null} workCode={work.code} />}
+      {selected && <CardDetail card={selected} onClose={closeDetail} onOwned={(count) => setCount(selected, count, work)} onWanted={(count) => setWanted(selected, count, work)} owned={isReady ? entries[selected.image]?.count ?? 0 : null} wanted={isReady ? wantedCount(selected) : null} workCode={work.code} />}
     </>
   );
 }

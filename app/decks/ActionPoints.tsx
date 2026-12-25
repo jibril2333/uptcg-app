@@ -75,7 +75,9 @@ export function ActionPoints() {
         <CardDetail
           card={selected.card}
           onClose={closeDetail}
+          onOwned={(count) => change(selected.card, count)}
           onWanted={(count) => setWanted(selected.card, count, { code: selected.workCode, name: selected.workName })}
+          owned={entries[selected.card.image]?.count ?? 0}
           wanted={wantedCount(selected.card)}
           workCode={selected.workCode}
         />

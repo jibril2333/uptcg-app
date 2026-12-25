@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { seriesCover, smallCover, type SeriesItem } from "../series-data";
 import { Icon } from "./Icon";
 import { workPalette } from "./work-theme";
-import { loadPinnedCodes, storePinnedCodes } from "./pinned-series-storage";
+import { loadPinnedCodes, setPinned } from "./pinned-series-storage";
 
 const MAX_PINNED = 10;
 
@@ -42,19 +42,19 @@ export function PinnedSeries({ items }: { items: SeriesItem[] }) {
   );
 
   const togglePinned = async (code: string) => {
+    if (!isReady) return;
     const exists = pinnedCodes.includes(code);
     if (!exists && pinnedCodes.length >= MAX_PINNED) {
       setNotice(`最多可以置顶 ${MAX_PINNED} 个系列。`);
       return;
     }
-    const previous = pinnedCodes;
-    const next = exists ? pinnedCodes.filter((item) => item !== code) : [...pinnedCodes, code];
-    setPinnedCodes(next);
+    const change = (codes: string[], isPinned: boolean) => [...codes.filter((item) => item !== code), ...(isPinned ? [code] : [])];
+    setPinnedCodes((codes) => change(codes, !exists));
     setNotice("");
     try {
-      await storePinnedCodes(next);
+      await setPinned(code, !exists);
     } catch {
-      setPinnedCodes(previous);
+      setPinnedCodes((codes) => change(codes, exists));
       setNotice("数据库保存失败，请重试。");
     }
   };

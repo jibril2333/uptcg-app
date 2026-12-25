@@ -39,7 +39,7 @@ function DeckTable({ deck }: { deck: SavedDeck }) {
     () => items.flatMap(({ card, count }) => Array.from({ length: count }, (_, index): Copy => ({ card, id: `${card.image}-${index}` }))),
     [items],
   );
-  const { isReady, setWanted, wantedCount } = useCollection();
+  const { entries, isReady, setCount, setWanted, wantedCount } = useCollection();
   const [game, setGame] = useState<Game<Copy> | null>(null);
   const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<UaCard | null>(null);
@@ -104,7 +104,9 @@ function DeckTable({ deck }: { deck: SavedDeck }) {
         <CardDetail
           card={selected}
           onClose={closeDetail}
+          onOwned={(count) => setCount(selected, count, { code: deck.seriesCode, name: deck.seriesName })}
           onWanted={(count) => setWanted(selected, count, { code: deck.seriesCode, name: deck.seriesName })}
+          owned={isReady ? entries[selected.image]?.count ?? 0 : null}
           wanted={isReady ? wantedCount(selected) : null}
           workCode={deck.seriesCode}
         />

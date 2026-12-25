@@ -92,7 +92,9 @@ export function WantedCards() {
         <CardDetail
           card={selected.card}
           onClose={closeDetail}
+          onOwned={(count) => setCount(selected.card, count, keep(selected))}
           onWanted={(count) => setWanted(selected.card, count, keep(selected))}
+          owned={entries[selected.card.image]?.count ?? 0}
           wanted={wantedCount(selected.card)}
           workCode={selected.workCode}
         />

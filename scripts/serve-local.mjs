@@ -6,6 +6,7 @@ import { Readable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { THUMBNAIL_WIDTHS, smallImage } from "./thumbnail.mjs";
 import { createActionPointList } from "./action-points.mjs";
+import { createCardList } from "./card-list.mjs";
 import { createCardUpdateManager } from "./card-update-manager.mjs";
 import { createNtfyManager } from "./ntfy-manager.mjs";
 
@@ -179,7 +180,10 @@ const cardUpdateManager = createCardUpdateManager({
 });
 await cardUpdateManager.initialize();
 
-const actionPoints = createActionPointList({ cardAssetRoot, getCatalog: () => globalThis.__UPTCG_CARD_CATALOG__ });
+const cardList = createCardList({ cardAssetRoot, getCatalog: () => globalThis.__UPTCG_CARD_CATALOG__ });
+const actionPoints = createActionPointList(cardList);
+// The search of the application goes through all cards.
+globalThis.__UPTCG_CARDS__ = cardList;
 
 const { default: worker } = await import(pathToFileURL(workerPath).href);
 

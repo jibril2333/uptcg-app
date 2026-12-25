@@ -1,8 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useCollection } from "../../collection/use-collection";
+import { CardDetail } from "../../components/CardDetail";
+import { CardFilterBar } from "../../components/CardFilterBar";
 import { ENERGIES, EnergyChoice, EnergyToken, EnergyTokens, energyLabel } from "../../components/energy";
-import { FilterBar, FilterSelect, FilterToggle, ProductTabs } from "../../components/FilterBar";
+import { FilterToggle, ProductTabs } from "../../components/FilterBar";
 import { Icon } from "../../components/Icon";
 import { useWorkTheme } from "../../components/WorkTheme";
 import { workPalette } from "../../components/work-theme";
@@ -12,7 +15,8 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useSta
 import type { UaCard, UaDataset, UaWork } from "../../cards/CardCatalog";
 import { cardImageUrl, cardThumbnailUrl } from "../../card-image";
 import { CardGrid, CardImage, CardNumber, CardPrice } from "../../cards/CardGrid";
-import { ANY_COLOR, cardCost, hasColor, isActionPoint, searchText, unique } from "../../cards/card-search";
+import { filterOptions, isFiltering, matchesFilter, NO_FILTER, type CardFilter } from "../../cards/card-filter";
+import { ANY_COLOR, cardCost, isActionPoint } from "../../cards/card-search";
 import { loadCards } from "../../cards/card-source";
 import { orderByPrice, type PriceOrder } from "../../prices/price-order";
 import { PriceSort } from "../../prices/PriceSort";
@@ -22,27 +26,48 @@ import { usePrices } from "../../prices/use-prices";
 import { useRestrictions } from "../../rules/use-restrictions";
 import { deckColors } from "../deck-colors";
 import { cardNumber, DECK_SIZE, exceededLimits, limitReached, triggerLimits } from "../deck-rules";
-import { loadDecks, storeDecks, type SavedDeck, type SavedDeckCard } from "../deck-storage";
+import { differs, keepDraft, loadDraft, type DeckDraft } from "../deck-draft";
+import { DeckChangedError, loadDecks, saveDeck, type SavedDeck, type SavedDeckCard } from "../deck-storage";
 
-const BuilderCard = memo(function BuilderCard({ card, limit, onAdd, price, quantity }: { card: UaCard; limit?: number; onAdd: (card: UaCard) => void; price: number | null; quantity: number }) {
+/** Pressing a card adds it to the deck; its details have a button of their own. */
+const BuilderCard = memo(function BuilderCard({ card, limit, onAdd, onSelect, owned, price, quantity }: {
+  card: UaCard;
+  limit?: number;
+  onAdd: (card: UaCard) => void;
+  onSelect: (card: UaCard) => void;
+  /** Copies in the collection; null until they are known. */
+  owned: number | null;
+  price: number | null;
+  quantity: number;
+}) {
   return (
-    <button className="card" type="button" onClick={() => onAdd(card)} aria-label={`加入 ${card.name}`}>
-      <span className="card__image">
-        <CardImage card={card} />
-        {limit !== undefined && <span className="card__limit">限 {limit}</span>}
-        {quantity > 0 && <span className="card__count">×{quantity}</span>}
-        <span className="card__add"><Icon name="plus" /></span>
-      </span>
-      <strong>{card.name}</strong>
-      <CardNumber card={card} />
-      <CardPrice value={price} />
-    </button>
+    <article className="card-slot">
+      <button className="card" type="button" onClick={() => onAdd(card)} aria-label={`加入 ${card.name}`}>
+        <span className="card__image">
+          <CardImage card={card} />
+          {limit !== undefined && <span className="card__limit">限 {limit}</span>}
+          {quantity > 0 && <span className="card__count">×{quantity}</span>}
+          <span className="card__add"><Icon name="plus" /></span>
+        </span>
+        <strong>{card.name}</strong>
+        <CardNumber card={card} />
+        <span className="card__line"><CardPrice value={price} /><small data-none={!owned || undefined}>拥有 {owned ?? "-"}</small></span>
+      </button>
+      <span className="card-slot__image"><button className="card__info" type="button" onClick={() => onSelect(card)} aria-label={`查看${card.name}卡牌详情`} title="卡牌详情"><Icon name="info" /></button></span>
+    </article>
   );
 });
 
 /** Products with cards of a color; all of them without one. */
 function datasetsOf(datasets: UaDataset[], color: string) {
   return datasets.filter(({ colors }) => !color || !colors.length || colors.includes(color) || colors.includes(ANY_COLOR));
+}
+
+const DEFAULT_NAME = "我的牌組";
+
+/** Action point cards are kept beside a deck. */
+function withoutActionPoints<Deck extends { cards: SavedDeckCard[] }>(deck: Deck): Deck {
+  return { ...deck, cards: deck.cards.filter((item) => !isActionPoint(item.card)) };
 }
 
 function loadImage(src: string) {
@@ -57,23 +82,27 @@ function loadImage(src: string) {
 export function DeckBuilder({ works }: { works: UaWork[] }) {
   const [hasStarted, setHasStarted] = useState(false);
   const [activeWorkCode, setActiveWorkCode] = useState("");
-  const [selectedColor, setSelectedColor] = useState("");
   const [activeProduct, setActiveProduct] = useState("");
   const [cards, setCards] = useState<UaCard[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
-  const [rarity, setRarity] = useState("all");
-  const [parallelOnly, setParallelOnly] = useState(false);
+  const [choices, setChoices] = useState(NO_FILTER);
+  const [ownedOnly, setOwnedOnly] = useState(false);
   const [order, setOrder] = useState<PriceOrder>("none");
-  const [deckName, setDeckName] = useState("我的牌組");
+  const [deckName, setDeckName] = useState(DEFAULT_NAME);
   const [deckId, setDeckId] = useState("");
   const [deckEntries, setDeckEntries] = useState<Record<string, SavedDeckCard>>({});
   const [notice, setNotice] = useState("");
   const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [selected, setSelected] = useState<UaCard | null>(null);
+  /** The deck as it is in the database; null for a new one. */
+  const [savedDeck, setSavedDeck] = useState<SavedDeck | null>(null);
+  /** Moment of the version the changes are made to. */
+  const [basedOn, setBasedOn] = useState<string | null>(null);
+  const { entries, isReady: isCollectionReady, setCount, setWanted, wantedCount } = useCollection();
   const router = useRouter();
 
+  const selectedColor = choices.color;
   const activeWork = works.find((work) => work.code === activeWorkCode);
   const limits = useRestrictions();
   const prices = usePrices(hasStarted && activeWork ? [activeWork.code] : []);
@@ -93,6 +122,18 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   useWorkTheme(activeWork?.code, colors[0]?.code ?? selectedColor);
   const totalCount = useMemo(() => deckItems.reduce((total, item) => total + item.count, 0), [deckItems]);
 
+  const showDeck = useCallback((deck: DeckDraft) => {
+    const cards = withoutActionPoints(deck).cards;
+    const savedColors = deckColors(cards).filter(({ code }) => code !== ANY_COLOR);
+    setDeckName(deck.name);
+    setDeckEntries(Object.fromEntries(cards.map((item) => [item.card.image, item])));
+    setBasedOn(deck.basedOn);
+    // A deck of one color goes on with it.
+    setChoices((current) => ({ ...current, color: savedColors.length === 1 ? savedColors[0].code : "" }));
+    setActiveWorkCode(deck.seriesCode);
+    setHasStarted(true);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     const params = new URLSearchParams(window.location.search);
@@ -102,28 +143,38 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       setActiveWorkCode(requestedWork.code);
       const requestedColor = params.get("color");
       if (requestedColor && requestedWork.datasets.some((dataset) => dataset.colors.includes(requestedColor))) {
-        setSelectedColor(requestedColor);
+        setChoices((current) => ({ ...current, color: requestedColor }));
       }
     }
 
-    const requestedDeck = params.get("id");
-    if (!requestedDeck) return;
+    const requestedDeck = params.get("id") ?? "";
+    if (!requestedDeck) {
+      const draft = loadDraft("");
+      if (draft && works.some((work) => work.code === draft.seriesCode)) showDeck(draft);
+      return;
+    }
     void loadDecks().then((decks) => {
-      const saved = decks.find((deck) => deck.id === requestedDeck);
-      if (!saved || cancelled) return;
-      const savedWork = works.find((work) => work.code === saved.seriesCode);
-      const savedCards = saved.cards.filter((item) => !isActionPoint(item.card));
-      const savedColors = deckColors(savedCards).filter(({ code }) => code !== ANY_COLOR);
-      const savedColor = savedColors.length === 1 ? savedColors[0].code : "";
-      setDeckId(saved.id);
-      setDeckName(saved.name);
-      setDeckEntries(Object.fromEntries(savedCards.map((item) => [item.card.image, item])));
-      setSelectedColor(savedColor);
-      setHasStarted(true);
-      if (savedWork) setActiveWorkCode(savedWork.code);
+      if (cancelled) return;
+      const saved = decks.find((deck) => deck.id === requestedDeck) ?? null;
+      const draft = loadDraft(requestedDeck);
+      if (!saved && !draft) return;
+      setDeckId(requestedDeck);
+      setSavedDeck(saved);
+      if (draft) showDeck(draft);
+      else if (saved) showDeck({ ...saved, basedOn: saved.updatedAt });
     });
     return () => { cancelled = true; };
-  }, [works]);
+  }, [showDeck, works]);
+
+  // Changes outlast the page until they are saved or given up.
+  const draft = useMemo(
+    () => ({ basedOn, cards: deckItems, name: deckName, seriesCode: activeWorkCode }),
+    [activeWorkCode, basedOn, deckItems, deckName],
+  );
+  const isChanged = hasStarted && differs(draft, savedDeck ? withoutActionPoints(savedDeck) : { cards: [], name: DEFAULT_NAME });
+  useEffect(() => {
+    if (hasStarted) keepDraft(deckId, isChanged ? draft : null);
+  }, [deckId, draft, hasStarted, isChanged]);
 
   useEffect(() => {
     if (!hasStarted || !allDatasets.length) {
@@ -141,16 +192,12 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     return () => { cancelled = true; };
   }, [activeDataset, allDatasets, hasStarted]);
 
-  const categoryOptions = useMemo(() => unique(cards.map((card) => card.category)), [cards]);
-  const rarityOptions = useMemo(() => unique(cards.map((card) => card.rarity)), [cards]);
-  const needle = useDeferredValue(query).trim().toLocaleLowerCase("ja");
+  const options = useMemo(() => filterOptions(cards), [cards]);
+  const applied = useDeferredValue(choices);
+  const ownedEntries = ownedOnly ? entries : null;
   const filteredCards = useMemo(() => cards.filter((card) => (
-    (!needle || searchText(card).includes(needle)) &&
-    (category === "all" || card.category === category) &&
-    (!selectedColor || hasColor(card, selectedColor)) &&
-    (rarity === "all" || card.rarity === rarity) &&
-    (!parallelOnly || card.rarity?.includes("★") || card.imageFileName.includes("_p"))
-  )), [cards, category, needle, parallelOnly, rarity, selectedColor]);
+    matchesFilter(card, applied) && (!ownedEntries || (ownedEntries[card.image]?.count || 0) > 0)
+  )), [applied, cards, ownedEntries]);
   const sortedCards = useMemo(() => orderByPrice(filteredCards, order, (card) => prices.find(card)?.sell), [filteredCards, order, prices]);
 
   const energyCurve = useMemo(() => {
@@ -163,31 +210,30 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   const triggerCount = deckItems.filter((item) => item.card.trigger && item.card.trigger !== "-").reduce((total, item) => total + item.count, 0);
 
   const resetFilters = () => {
-    setQuery("");
-    setCategory("all");
-    setRarity("all");
-    setParallelOnly(false);
+    setChoices(NO_FILTER);
+    setOwnedOnly(false);
   };
 
+  /** The color, the words searched for and the owned cards stay while products change. */
   const selectProduct = (productKey: string) => {
     if (productKey === (activeDataset?.productKey ?? "")) return;
     setActiveProduct(productKey);
     setCards([]);
     setIsLoading(true);
-    resetFilters();
+    setChoices(({ color, query }) => ({ ...NO_FILTER, color, query }));
   };
 
-  /** The color stays while products change; a product without it gives way to all of them. */
-  const chooseColor = (code: string) => {
-    setSelectedColor(code);
-    if (activeDataset && !datasetsOf(allDatasets, code).includes(activeDataset)) selectProduct("");
+  const choose = (change: Partial<CardFilter>) => {
+    setChoices((current) => ({ ...current, ...change }));
+    // A product without the color gives way to all of them.
+    if (change.color && activeDataset && !datasetsOf(allDatasets, change.color).includes(activeDataset)) selectProduct("");
   };
 
   const selectSetupWork = (code: string) => {
     const work = works.find((item) => item.code === code);
     if (!work) return;
     setActiveWorkCode(work.code);
-    setSelectedColor("");
+    choose({ color: "" });
   };
 
   const startBuilding = () => {
@@ -196,7 +242,8 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     setCards([]);
     setIsLoading(true);
     setHasStarted(true);
-    resetFilters();
+    setChoices({ ...NO_FILTER, color: selectedColor });
+    setOwnedOnly(false);
     const url = new URL(window.location.href);
     url.searchParams.set("series", activeWork.code);
     if (selectedColor) url.searchParams.set("color", selectedColor);
@@ -208,8 +255,12 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
 
   const returnToSetup = () => {
     if (totalCount && !window.confirm("重新选择作品会清空当前牌组，是否继续？")) return;
+    keepDraft(deckId, null);
     setDeckEntries({});
     setDeckId("");
+    setDeckName(DEFAULT_NAME);
+    setSavedDeck(null);
+    setBasedOn(null);
     setCards([]);
     setNotice("");
     setHasStarted(false);
@@ -220,39 +271,54 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     window.scrollTo(0, 0);
   };
 
-  const addCard = (card: UaCard) => {
-    const reached = limitReached(deckItems, card, limits);
-    if (reached) return setNotice(`${reached.label} 最多 ${reached.limit} 张。`);
-    setDeckEntries((current) => ({
-      ...current,
-      [card.image]: { card, count: (current[card.image]?.count || 0) + 1 },
-    }));
-    setNotice(`${card.name} 已加入牌组`);
+  const giveUpChanges = () => {
+    if (!window.confirm("确定放弃修改吗？")) return;
+    keepDraft(deckId, null);
+    setNotice("");
+    if (savedDeck) showDeck({ ...savedDeck, basedOn: savedDeck.updatedAt });
+    else router.push("/decks");
   };
+
+  const clearDeck = () => {
+    if (!window.confirm("确定清空牌组吗？")) return;
+    setDeckEntries({});
+    setNotice("牌组已清空。");
+  };
+
+  /** Changes the copies of a card one by one, up to the limit that stands against another. */
+  const setCopies = (card: UaCard, count: number) => {
+    const copies = deckEntries[card.image]?.count ?? 0;
+    const others = deckItems.filter((item) => item.card.image !== card.image);
+    let next = Math.max(0, Math.min(copies, Number.isFinite(count) ? count : 0));
+    let reached: ReturnType<typeof limitReached> = null;
+    while (next < count && !reached) {
+      reached = limitReached(next ? [...others, { card, count: next }] : others, card, limits);
+      if (!reached) next += 1;
+    }
+    setDeckEntries((current) => {
+      const rest = { ...current };
+      delete rest[card.image];
+      return next ? { ...rest, [card.image]: { card, count: next } } : rest;
+    });
+    if (reached) setNotice(`${reached.label} 最多 ${reached.limit} 张。`);
+    else if (next > copies) setNotice(`${card.name} 已加入牌组`);
+  };
+  const closeDetail = useCallback(() => setSelected(null), []);
+
+  const addCard = (card: UaCard) => setCopies(card, (deckEntries[card.image]?.count ?? 0) + 1);
 
   // Cards keep one handler, so adding a card renders only that card.
   const latestAdd = useRef(addCard);
   useEffect(() => { latestAdd.current = addCard; });
   const addFromGrid = useCallback((card: UaCard) => latestAdd.current(card), []);
 
-  const removeCard = (image: string) => {
-    setDeckEntries((current) => {
-      const item = current[image];
-      if (!item) return current;
-      const next = { ...current };
-      if (item.count <= 1) delete next[image];
-      else next[image] = { ...item, count: item.count - 1 };
-      return next;
-    });
-  };
-
-  const saveDeck = async () => {
+  const save = async () => {
     if (!totalCount) return setNotice("请先加入至少一张卡牌。");
     if (!activeWork) return setNotice("请选择一个作品。");
     const id = deckId || window.crypto.randomUUID();
     const deck: SavedDeck = {
       id,
-      name: deckName.trim() || "我的牌組",
+      name: deckName.trim() || DEFAULT_NAME,
       seriesCode: activeWork.code,
       seriesName: activeWork.name,
       color: colors[0]?.code,
@@ -261,9 +327,15 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     };
     setNotice("正在保存到数据库…");
     try {
-      const saved = await loadDecks();
-      await storeDecks([deck, ...saved.filter((item) => item.id !== id)]);
-      router.push("/decks");
+      await saveDeck(deck, basedOn).catch((error) => {
+        if (!(error instanceof DeckChangedError)) throw error;
+        if (!window.confirm("这个牌组已在别处更改，是否覆盖？")) return null;
+        return saveDeck(deck, basedOn, true);
+      }).then((decks) => {
+        if (!decks) return setNotice("");
+        keepDraft(deckId, null);
+        router.push("/decks");
+      });
     } catch {
       setNotice("数据库保存失败，请稍后重试。");
     }
@@ -289,7 +361,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       context.font = "700 28px sans-serif";
       context.fillText(`${SITE_NAME} · UNION ARENA`, 52, 52);
       context.font = "800 46px sans-serif";
-      context.fillText(deckName.trim() || "我的牌組", 52, 105);
+      context.fillText(deckName.trim() || DEFAULT_NAME, 52, 105);
       context.font = "22px sans-serif";
       context.fillText(`${activeWork.name} · ${colors.map(({ code }) => energyLabel(code)).join("、")} · ${totalCount}/${DECK_SIZE} 张`, 52, 142);
       const cardWidth = 145;
@@ -342,14 +414,12 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
         </div>
         <footer className="setup-bar">
           <strong>{activeWork ? activeWork.name : "选择作品"}</strong>
-          <EnergyChoice available={availableColors} canClear showAll value={selectedColor} onChange={chooseColor} />
+          <EnergyChoice available={availableColors} canClear showAll value={selectedColor} onChange={(color) => choose({ color })} />
           <button className="button button--prominent" type="button" disabled={!activeWork} onClick={startBuilding}>选择卡牌<Icon name="forward" /></button>
         </footer>
       </>
     );
   }
-
-  const isFiltered = Boolean(query || selectedColor) || category !== "all" || rarity !== "all" || parallelOnly;
 
   return (
     <div className="builder">
@@ -357,16 +427,14 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
         <header className="page-header">
           <h1>{activeWork?.name}</h1>
           <button className="button" type="button" onClick={returnToSetup}>更改作品</button>
+          {deckId && isChanged && <button className="button" type="button" onClick={giveUpChanges}>放弃修改</button>}
         </header>
 
         <div className="toolbar">
           <ProductTabs activeKey={activeDataset?.productKey} cardCount={allDatasets.reduce((total, dataset) => total + dataset.cardCount, 0)} datasets={datasets} onSelect={selectProduct} />
-          <FilterBar query={query} setQuery={setQuery} placeholder="卡名、编号或效果" isFiltered={isFiltered} onReset={() => { resetFilters(); setSelectedColor(""); }}>
-            <EnergyChoice available={availableColors} canClear value={selectedColor} onChange={chooseColor} />
-            <FilterSelect label="卡牌类型" allLabel="全部类型" options={categoryOptions} value={category} onChange={setCategory} />
-            <FilterSelect label="稀有度" allLabel="全部稀有度" options={rarityOptions} value={rarity} onChange={setRarity} />
-            <FilterToggle checked={parallelOnly} onChange={setParallelOnly}>平行卡</FilterToggle>
-          </FilterBar>
+          <CardFilterBar colors={availableColors} fields={["category", "rarity", "energy", "trigger"]} filter={choices} isFiltered={isFiltering(choices) || ownedOnly} onChange={choose} onReset={resetFilters} options={options}>
+            <FilterToggle checked={ownedOnly} onChange={setOwnedOnly}>已拥有</FilterToggle>
+          </CardFilterBar>
         </div>
 
         <div className="card-area">
@@ -381,8 +449,8 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
                 <PriceSort value={order} onChange={setOrder} />
               </div>
               {filteredCards.length ? (
-                <CardGrid cards={sortedCards} listKey={[activeDataset?.productKey, selectedColor, needle, category, rarity, parallelOnly, order].join("|")}>
-                  {(card) => <BuilderCard card={card} key={card.image} limit={limits.get(cardNumber(card))} onAdd={addFromGrid} price={prices.find(card)?.sell ?? null} quantity={deckEntries[card.image]?.count || 0} />}
+                <CardGrid cards={sortedCards} listKey={[activeDataset?.productKey, ...Object.values(applied), ownedOnly, order].join("|")}>
+                  {(card) => <BuilderCard card={card} key={card.image} limit={limits.get(cardNumber(card))} onAdd={addFromGrid} onSelect={setSelected} owned={isCollectionReady ? entries[card.image]?.count ?? 0 : null} price={prices.find(card)?.sell ?? null} quantity={deckEntries[card.image]?.count || 0} />}
                 </CardGrid>
               ) : (
                 <div className="placeholder"><h2>暂无符合条件的卡牌</h2></div>
@@ -415,7 +483,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
           </div>
           {deckItems.length ? (
             <div className="deck-list">
-              {deckItems.map((item) => <button key={item.card.image} type="button" onClick={() => removeCard(item.card.image)} aria-label={`移除一张 ${item.card.name}`}><img src={cardThumbnailUrl(item.card)} alt="" decoding="async" /><span>×{item.count}</span></button>)}
+              {deckItems.map((item) => <button key={item.card.image} type="button" onClick={() => setCopies(item.card, item.count - 1)} aria-label={`移除一张 ${item.card.name}`}><img src={cardThumbnailUrl(item.card)} alt="" decoding="async" /><span>×{item.count}</span></button>)}
             </div>
           ) : (
             <div className="placeholder placeholder--small"><p>暂无卡牌</p></div>
@@ -423,11 +491,24 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
         </div>
         <div className="deck-editor__actions">
           {notice && <p role="status">{notice}</p>}
-          <button className="button" type="button" onClick={() => { setDeckEntries({}); setNotice("牌组已清空。"); }}>清空</button>
+          <button className="button" type="button" disabled={!totalCount} onClick={clearDeck}>清空</button>
           <button className="button" type="button" onClick={exportDeck}>导出图片</button>
-          <button className="button button--prominent" type="button" onClick={saveDeck}>保存</button>
+          <button className="button button--prominent" type="button" onClick={save}>保存</button>
         </div>
       </aside>
+      {selected && activeWork && (
+        <CardDetail
+          card={selected}
+          inDeck={deckEntries[selected.image]?.count ?? 0}
+          onClose={closeDetail}
+          onDeck={(count) => setCopies(selected, count)}
+          onOwned={(count) => setCount(selected, count, activeWork)}
+          onWanted={(count) => setWanted(selected, count, activeWork)}
+          owned={isCollectionReady ? entries[selected.image]?.count ?? 0 : null}
+          wanted={isCollectionReady ? wantedCount(selected) : null}
+          workCode={activeWork.code}
+        />
+      )}
     </div>
   );
 }

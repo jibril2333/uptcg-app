@@ -18,7 +18,8 @@ async function fetchPinnedCodes() {
   const response = await fetch("/api/pinned-series", { cache: "no-store" });
   if (!response.ok) throw new Error("database_read_failed");
   const value = await response.json() as { codes?: string[] };
-  return Array.isArray(value.codes) ? value.codes.filter((code): code is string => typeof code === "string") : [];
+  if (!Array.isArray(value.codes)) throw new Error("database_read_failed");
+  return value.codes.filter((code): code is string => typeof code === "string");
 }
 
 async function writePinnedCodes(codes: string[]) {
@@ -53,6 +54,21 @@ let pinnedLoadPromise: Promise<string[]> | undefined;
 export function loadPinnedCodes(validCodes: Set<string>, maximum: number) {
   pinnedLoadPromise ??= loadPinnedCodesOnce(validCodes, maximum).finally(() => { pinnedLoadPromise = undefined; });
   return pinnedLoadPromise;
+}
+
+let lastChange: Promise<void> = Promise.resolve();
+
+/**
+ * Pins a work or lets it go. The pinned works are read right before, as they may
+ * have changed since the page was opened.
+ */
+export function setPinned(code: string, isPinned: boolean) {
+  const result = lastChange.then(async () => {
+    const others = (await fetchPinnedCodes()).filter((item) => item !== code);
+    await storePinnedCodes(isPinned ? [...others, code] : others);
+  });
+  lastChange = result.catch(() => undefined);
+  return result;
 }
 
 export async function storePinnedCodes(codes: string[]) {

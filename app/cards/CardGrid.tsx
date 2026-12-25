@@ -25,26 +25,29 @@ export function CardNumber({ card }: { card: UaCard }) {
 
 /**
  * Renders a long list in batches, well ahead of the scroll position. A new
- * `listKey` (another work or filter) starts again from the first batch.
+ * `listKey` (another work or filter) starts again from the first batch. Where
+ * `onEnd` is given, there are more cards to be added to the list.
  */
-export function CardGrid({ cards, children, listKey }: { cards: UaCard[]; children: (card: UaCard) => ReactNode; listKey: string }) {
+export function CardGrid({ cards, children, listKey, onEnd }: { cards: UaCard[]; children: (card: UaCard) => ReactNode; listKey: string; onEnd?: () => void }) {
   const [shown, setShown] = useState({ count: BATCH, listKey });
   const count = shown.listKey === listKey ? shown.count : BATCH;
+  const isAtEnd = count >= cards.length;
   const more = useCallback((node: HTMLElement | null) => {
     if (!node) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      startTransition(() => setShown({ count: count + BATCH, listKey }));
+      if (isAtEnd) onEnd?.();
+      else startTransition(() => setShown({ count: count + BATCH, listKey }));
     }, { rootMargin: "1800px" });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [count, listKey]);
+  }, [count, isAtEnd, listKey, onEnd]);
 
   return (
     <>
       <div className="card-grid">{cards.slice(0, count).map(children)}</div>
-      {count < cards.length && <div ref={more} key={count} aria-hidden="true" />}
+      {(!isAtEnd || onEnd) && <div ref={more} key={`${count}/${cards.length}`} aria-hidden="true" />}
     </>
   );
 }

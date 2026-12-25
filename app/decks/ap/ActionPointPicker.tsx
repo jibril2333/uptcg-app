@@ -19,7 +19,7 @@ export function ActionPointPicker({ works }: { works: CollectionWork[] }) {
   const [items, setItems] = useState<Item[]>([]);
   const [state, setState] = useState<"failed" | "loading" | "ready">("loading");
   const [query, setQuery] = useState("");
-  const [workName, setWorkName] = useState("all");
+  const [workName, setWorkName] = useState("");
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [selected, setSelected] = useState<UaCard | null>(null);
 
@@ -47,7 +47,7 @@ export function ActionPointPicker({ works }: { works: CollectionWork[] }) {
   const ownedEntries = ownedOnly ? entries : null;
   const cards = useMemo(() => items.map((item) => item.card).filter((card) => {
     const work = workOf.get(card.image);
-    return (workName === "all" || work?.name === workName)
+    return (!workName || work?.name === workName)
       && (!needle || [work?.name, card.name, card.cardNo].join(" ").toLocaleLowerCase("ja").includes(needle))
       && (!ownedEntries || (ownedEntries[card.image]?.count || 0) > 0);
   }), [items, needle, ownedEntries, workName, workOf]);
@@ -63,7 +63,7 @@ export function ActionPointPicker({ works }: { works: CollectionWork[] }) {
     if (work) setWanted(card, count, work);
   }, [setWanted, workOf]);
   const closeDetail = useCallback(() => setSelected(null), []);
-  const reset = () => { setQuery(""); setWorkName("all"); setOwnedOnly(false); };
+  const reset = () => { setQuery(""); setWorkName(""); setOwnedOnly(false); };
 
   return (
     <>
@@ -76,8 +76,8 @@ export function ActionPointPicker({ works }: { works: CollectionWork[] }) {
         <div className="page-header__actions"><Link className="button" href="/decks"><Icon name="back" />我的牌組</Link></div>
       </header>
       <div className="toolbar">
-        <FilterBar query={query} setQuery={setQuery} placeholder="作品或编号" isFiltered={Boolean(query) || workName !== "all" || ownedOnly} onReset={reset}>
-          <FilterSelect label="作品" allLabel="全部作品" options={workOptions} value={workName} onChange={setWorkName} />
+        <FilterBar query={query} setQuery={setQuery} placeholder="作品或编号" isFiltered={Boolean(query) || Boolean(workName) || ownedOnly} onReset={reset}>
+          <FilterSelect label="作品" options={workOptions} value={workName} onChange={setWorkName} />
           <FilterToggle checked={ownedOnly} onChange={setOwnedOnly}>已拥有</FilterToggle>
         </FilterBar>
       </div>
@@ -99,7 +99,7 @@ export function ActionPointPicker({ works }: { works: CollectionWork[] }) {
           </>
         )}
       </section>
-      {selected && <CardDetail card={selected} onClose={closeDetail} onWanted={(count) => changeWanted(selected, count)} wanted={wantedCount(selected)} workCode={workOf.get(selected.image)?.code ?? ""} />}
+      {selected && <CardDetail card={selected} onClose={closeDetail} onOwned={(count) => change(selected, count)} onWanted={(count) => changeWanted(selected, count)} owned={entries[selected.image]?.count ?? 0} wanted={wantedCount(selected)} workCode={workOf.get(selected.image)?.code ?? ""} />}
     </>
   );
 }

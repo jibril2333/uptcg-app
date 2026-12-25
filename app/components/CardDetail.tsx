@@ -13,10 +13,16 @@ import { useSheetDrag } from "./sheet-drag";
 /** Matches the `sink` animation. */
 const CLOSING_TIME = 160;
 
-export function CardDetail({ card, onClose: onClosed, onWanted, wanted, workCode }: {
+export function CardDetail({ card, inDeck, onClose: onClosed, onDeck, onOwned, onWanted, owned, wanted, workCode }: {
   card: UaCard;
+  /** Copies in the deck that is being built. */
+  inDeck?: number;
   onClose: () => void;
+  onDeck?: (count: number) => void;
+  onOwned: (count: number) => void;
   onWanted: (count: number) => void;
+  /** Copies in the collection; null until they are known. */
+  owned: number | null;
   /** Copies still to find; null until they are known. */
   wanted: number | null;
   workCode: string;
@@ -78,7 +84,11 @@ export function CardDetail({ card, onClose: onClosed, onWanted, wanted, workCode
             <div className="card-facts">
               {facts.map(([label, value]) => <span key={label}><small>{label}</small><strong>{value || "-"}</strong></span>)}
             </div>
-            <div className="card-sheet__wanted"><span>想要</span><CountStepper count={wanted ?? 0} isDisabled={wanted === null} kind="想要" onCount={onWanted} title={card.name} /></div>
+            <div className="card-sheet__counts">
+              {onDeck && <div><span>牌组</span><CountStepper count={inDeck ?? 0} kind="牌组" onCount={onDeck} title={card.name} /></div>}
+              <div><span>拥有</span><CountStepper count={owned ?? 0} isDisabled={owned === null} onCount={onOwned} title={card.name} /></div>
+              <div><span>想要</span><CountStepper count={wanted ?? 0} isDisabled={wanted === null} kind="想要" onCount={onWanted} title={card.name} /></div>
+            </div>
             <PriceTable card={card} workCode={workCode} />
             <dl className="card-details">
               {details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "-"}</dd></div>)}

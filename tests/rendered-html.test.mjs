@@ -388,7 +388,7 @@ test("server-renders the local card collection tracker", async () => {
   assert.match(html, /無職轉生/);
   assert.match(html, /新規作品タイトル/);
   // Counts are not known before the records are read; a zero would look like an empty collection.
-  assert.match(html, /- 种 · - 张/);
+  assert.match(html, /- \/ 173 种 · - 张/);
   assert.doesNotMatch(html, /¥0/);
   assert.match(html, /href="\/collection"/);
   assert.doesNotMatch(html, /只看已拥有/);
@@ -450,4 +450,26 @@ test("server-renders the work and color setup before the deck editor", async () 
   assert.match(html, /新世紀福音戰士/);
   assert.match(html, /新規作品タイトル/);
   assert.doesNotMatch(html, /牌組編輯器|保存牌組|导出图片/);
+});
+
+test("the search finds works by both ways of writing and cards of all works", async () => {
+  const card = (folder, cardNo, name) => ({ cardNo, effect: "", image: `/cards/${folder}/${cardNo}.png`, name, trigger: "" });
+  const many = Array.from({ length: 100 }, (_, index) => ({ card: card("ua44bt", `EVA-${index}`, "綾波 レイ"), workCode: "EVA" }));
+  const cards = [{ card: card("ua54bt", "MST-1", "エリス"), workCode: "MST" }, ...many, { card: card("ua60bt", "NEW-1", "綾波 レイ"), workCode: "NEW" }];
+  globalThis.__UPTCG_CARDS__ = async () => cards;
+  const find = async (query) => {
+    const response = await render(`/api/search?${new URLSearchParams(query)}`);
+    return { status: response.status, ...await response.json() };
+  };
+
+  assert.deepEqual((await find({ q: "福音战士" })).works, ["EVA"]);
+  assert.deepEqual((await find({ q: "福音戰士 ua44st" })).works, ["EVA"]);
+  assert.deepEqual((await find({ q: "ua54" })).works, ["MST"]);
+  const first = await find({ q: "綾波" });
+  assert.equal(first.total, 101);
+  assert.equal(first.cards[0].workCode, "NEW", "in the order of the card list");
+  const rest = await find({ offset: String(first.cards.length), q: "綾波" });
+  assert.equal(first.cards.length + rest.cards.length, 101);
+  assert.equal((await find({ q: "綾波 エリス" })).total, 0, "every word has to occur");
+  assert.equal((await find({ q: " " })).status, 400);
 });

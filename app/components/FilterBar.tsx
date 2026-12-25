@@ -64,17 +64,18 @@ export function ProductTabs({ activeKey = "", cardCount, datasets, onSelect }: {
   );
 }
 
-export function FilterSelect({ allLabel, label, onChange, options, value }: {
-  allLabel: string;
+/** One choice of several. An empty value is all of them. */
+export function FilterSelect({ label, nameOf = (value) => value, onChange, options, value }: {
   label: string;
+  nameOf?: (value: string) => string;
   onChange: (value: string) => void;
   options: string[];
   value: string;
 }) {
   return (
-    <select className={`filter-select${value === "all" ? "" : " is-active"}`} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="all">{allLabel}</option>
-      {options.map((option) => <option key={option} value={option}>{option}</option>)}
+    <select className={`filter-select${value ? " is-active" : ""}`} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">全部{label}</option>
+      {options.map((option) => <option key={option} value={option}>{nameOf(option)}</option>)}
     </select>
   );
 }

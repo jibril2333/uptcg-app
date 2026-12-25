@@ -19,21 +19,31 @@ export function SeriesHero({ children, onBack, work }: { children?: ReactNode; o
   );
 }
 
-export function SeriesPicker({ describe, onSelect, verb, works }: {
+export function SeriesPicker({ describe, isPending, onSelect, progress, verb, works }: {
   describe: (work: UaWork) => ReactNode;
+  /** Keeps the room while the order of the works is not known yet. */
+  isPending?: boolean;
   onSelect: (work: UaWork) => void;
+  /** How much of a work is owned, from 0 to 1. Works of which nothing is owned turn grey. */
+  progress?: (work: UaWork) => number;
   verb: string;
   works: UaWork[];
 }) {
   return (
-    <div className="series-picker">
-      {works.map((work) => (
-        <button className="series-choice" style={workPalette(work.code)} key={work.code} type="button" onClick={() => onSelect(work)} aria-label={`查看${work.name}${verb}`}>
-          <span className="series-choice__art"><img src={smallCover(work.image)} alt="" loading="lazy" decoding="async" /></span>
-          <strong>{work.name}</strong>
-          <small>{describe(work)}</small>
-        </button>
-      ))}
+    <div className="series-picker" data-pending={isPending || undefined}>
+      {works.map((work) => {
+        const share = progress?.(work);
+        return (
+          <button className={`series-choice${share === 0 ? " is-empty" : ""}`} style={workPalette(work.code)} key={work.code} type="button" onClick={() => onSelect(work)} aria-label={`查看${work.name}${verb}`}>
+            <span className="series-choice__art">
+              <img src={smallCover(work.image)} alt="" loading="lazy" decoding="async" />
+              {share !== undefined && <b className="series-choice__progress" style={{ width: `${share * 100}%` }} />}
+            </span>
+            <strong>{work.name}</strong>
+            <small>{describe(work)}</small>
+          </button>
+        );
+      })}
     </div>
   );
 }

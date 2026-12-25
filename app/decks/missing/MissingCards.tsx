@@ -106,7 +106,9 @@ export function MissingCards({ sources }: { sources: CardSources }) {
         <CardDetail
           card={selected.card}
           onClose={closeDetail}
+          onOwned={(count) => change(selected)(selected.card, count)}
           onWanted={(count) => setWanted(selected.card, count, { code: selected.workCode, name: selected.workName })}
+          owned={entries[selected.card.image]?.count ?? 0}
           wanted={wantedCount(selected.card)}
           workCode={selected.workCode}
         />

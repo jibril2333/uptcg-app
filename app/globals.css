@@ -145,6 +145,11 @@ h2 { font-size: 18px; font-weight: 700; line-height: 1.3; }
 button.series-choice, .series-choice > a { display: grid; align-content: start; }
 .series-choice__art { position: relative; display: block; overflow: hidden; border-bottom: 3px solid var(--mark); background: var(--ground); }
 .series-choice__art img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: 82% 50%; }
+.series-picker[data-pending] { visibility: hidden; }
+/* The line beneath the cover tells how much of the work is owned. */
+.series-choice__art:has(.series-choice__progress) { overflow: visible; border-bottom-color: var(--line); }
+.series-choice__progress { position: absolute; bottom: -3px; left: 0; height: 3px; background: var(--mark); }
+.series-choice.is-empty img { filter: grayscale(1) opacity(.45); }
 .series-choice strong { padding: 0 12px; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 38px; text-overflow: ellipsis; white-space: nowrap; }
 .series-choice small { margin-top: -9px; padding: 0 12px 9px; color: var(--muted); font-size: 12.5px; }
 .series-choice > a > strong { padding-right: 42px; }
@@ -215,6 +220,15 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .is-owned .stepper input { color: inherit; font-weight: 700; }
 .card__add, .card__count { position: absolute; right: 6px; display: grid; place-items: center; pointer-events: none; }
 .card__add { bottom: 6px; width: 28px; height: 28px; border-radius: 50%; background: var(--paper); }
+.card-slot { position: relative; min-width: 0; }
+.card-slot > .card { width: 100%; }
+/* Covers the image of the card, whatever its size. */
+.card-slot__image { position: absolute; inset: 0 0 auto; aspect-ratio: 600 / 838; pointer-events: none; }
+.card__info { position: absolute; bottom: 6px; left: 6px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--paper); pointer-events: auto; }
+.card__info::after { content: ""; position: absolute; inset: -6px; }
+.card__line { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+.card__line > small:last-child { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.card__line > [data-none] { color: var(--muted); font-weight: 400; }
 .card--collectable, .card--missing { position: relative; }
 .card__want { grid-area: 1 / 1; position: relative; z-index: 1; width: 34px; height: 34px; display: grid; align-self: end; justify-self: end; place-items: center; margin: 0 5px 11px 0; padding: 0; border: 0; border-radius: 50%; color: var(--muted); background: var(--paper); }
 .card__want::after { content: ""; position: absolute; inset: -6px; }
@@ -243,8 +257,10 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .card-sheet__ruby { color: var(--muted); font-size: 13px; }
 .card-sheet h2 { font-size: 23px; font-weight: 800; line-height: 1.3; }
 .card-facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px 16px; margin: 16px 0 0; padding: 12px 0; border-top: 1px solid #b9bfca; border-bottom: 1px solid var(--line); }
-.card-sheet__wanted { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.card-sheet__wanted .stepper { width: 132px; margin: 0; }
+.card-sheet__counts { display: flex; gap: 14px; padding: 9px 0 12px; border-bottom: 1px solid var(--line); }
+.card-sheet__counts > div { min-width: 0; max-width: 150px; flex: 1 1 0; }
+.card-sheet__counts span { color: var(--muted); font-size: 12px; }
+.card-sheet__counts .stepper { margin: 3px 0 0; }
 .card-sheet__links { display: flex; flex-wrap: wrap; gap: 10px; }
 .card-facts small { display: block; margin-bottom: 3px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .card-facts strong { font: 700 18px/24px var(--condensed); }
@@ -439,6 +455,9 @@ a.row > .icon { color: var(--muted); }
   .page-header__actions { flex: 0 1 auto; margin: 0 0 0 auto; justify-content: flex-end; }
   .page-header__actions:has(.search-field) { flex-basis: 420px; }
   .page-header:has(.page-header__actions) .stat-line { width: auto; }
+  /* The figures stay beneath the title. */
+  .page-header--stacked { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); }
+  .page-header--stacked .page-header__actions { grid-area: 1 / 2 / span 2; margin: 0; }
   .tiles:not(.tiles--three) { grid-template-columns: repeat(4, 1fr); }
   .series-picker { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
   .series-section[data-size="large"] .series-picker { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
@@ -471,16 +490,18 @@ a.row > .icon { color: var(--muted); }
   .toolbar:has(.product-tabs) { top: 0; }
 }
 @media (min-width: 620px) and (min-height: 501px) {
-  .filter-bar .search-field { flex: 1 1 240px; }
+  .filter-bar .search-field { flex: 1 1 220px; }
   .filter-bar__toggle { display: none; }
-  .filter-bar__options, .filter-bar[data-open] .filter-bar__options { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  /* The options go on beside the search field and wrap one by one. */
+  .filter-bar__options, .filter-bar[data-open] .filter-bar__options { display: contents; }
+  .filter-bar .filter-select { max-width: 7.9em; padding: 0 26px 0 10px; background-position: right 9px center; }
 }
 /* Beside the deck there is no room for the options. */
 @media (min-width: 820px) and (max-width: 1099px) {
   .builder .filter-bar .search-field { flex: 1 1 0; }
   .builder .filter-bar__toggle { display: grid; }
   .builder .filter-bar:not([data-open]) .filter-bar__options { display: none; }
-  .builder .filter-bar[data-open] .filter-bar__options { flex: 1 1 100%; }
+  .builder .filter-bar[data-open] .filter-bar__options { flex: 1 1 100%; display: flex; }
 }
 
 /* The navigation moves to the side: a rail on an open iPhone Duo and wherever
