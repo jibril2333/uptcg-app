@@ -32,26 +32,31 @@ export function FilterBar({ children, isFiltered, onReset, placeholder, query, s
   );
 }
 
-/** Products of a work, like the dividers of a storage box. */
-export function ProductTabs({ activeKey, clearHint, datasets, onSelect }: {
+/**
+ * Products of a work, like the dividers of a storage box. All of them come first,
+ * under an empty key; the active product pressed again returns there.
+ */
+export function ProductTabs({ activeKey = "", cardCount, datasets, onSelect }: {
   activeKey?: string;
-  clearHint?: string;
+  /** Cards of all products together. */
+  cardCount: number;
   datasets: UaDataset[];
   onSelect: (productKey: string) => void;
 }) {
   if (datasets.length < 2) return null;
   return (
     <div className="product-tabs" role="tablist" aria-label="卡牌产品">
+      <button type="button" role="tab" aria-selected={!activeKey} onClick={() => { if (activeKey) onSelect(""); }}>全部<small>{cardCount}</small></button>
       {datasets.map((dataset) => {
         const isActive = dataset.productKey === activeKey;
         return (
           <button
             key={dataset.productKey}
-            title={isActive && clearHint ? `${dataset.productName}（${clearHint}）` : dataset.productName}
+            title={dataset.productName}
             type="button"
             role="tab"
             aria-selected={isActive}
-            onClick={() => onSelect(dataset.productKey)}
+            onClick={() => onSelect(isActive ? "" : dataset.productKey)}
           >{dataset.setCode}<small>{dataset.cardCount}</small></button>
         );
       })}

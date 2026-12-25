@@ -79,7 +79,8 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   const prices = usePrices(hasStarted && activeWork ? [activeWork.code] : []);
   const allDatasets = useMemo(() => activeWork?.datasets ?? [], [activeWork]);
   const datasets = datasetsOf(allDatasets, selectedColor);
-  const activeDataset = datasets.find((dataset) => dataset.productKey === activeProduct) ?? datasets[0];
+  // Nothing means all products. A single one is all there is and goes by its own name.
+  const activeDataset = allDatasets.length === 1 ? allDatasets[0] : datasets.find((dataset) => dataset.productKey === activeProduct);
   const availableColors = useMemo(() => {
     const values = new Set(allDatasets.flatMap((dataset) => dataset.colors));
     return ENERGIES.map((energy) => energy.code).filter((code) => values.has(code));
@@ -99,7 +100,6 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     const requestedWork = works.find((work) => work.code === requestedSeries);
     if (requestedWork) {
       setActiveWorkCode(requestedWork.code);
-      setActiveProduct(requestedWork.datasets[0]?.productKey ?? "");
       const requestedColor = params.get("color");
       if (requestedColor && requestedWork.datasets.some((dataset) => dataset.colors.includes(requestedColor))) {
         setSelectedColor(requestedColor);
@@ -115,28 +115,18 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       const savedCards = saved.cards.filter((item) => !isActionPoint(item.card));
       const savedColors = deckColors(savedCards).filter(({ code }) => code !== ANY_COLOR);
       const savedColor = savedColors.length === 1 ? savedColors[0].code : "";
-      const savedProductKey = saved.cards[0]?.card.image.split("/")[2];
       setDeckId(saved.id);
       setDeckName(saved.name);
       setDeckEntries(Object.fromEntries(savedCards.map((item) => [item.card.image, item])));
       setSelectedColor(savedColor);
       setHasStarted(true);
-      if (savedWork) {
-        const compatibleDatasets = datasetsOf(savedWork.datasets, savedColor);
-        setActiveWorkCode(savedWork.code);
-        setActiveProduct(
-          compatibleDatasets.find((dataset) => dataset.productKey === savedProductKey)?.productKey
-            ?? compatibleDatasets[0]?.productKey
-            ?? savedWork.datasets[0]?.productKey
-            ?? "",
-        );
-      }
+      if (savedWork) setActiveWorkCode(savedWork.code);
     });
     return () => { cancelled = true; };
   }, [works]);
 
   useEffect(() => {
-    if (!hasStarted || !activeDataset) {
+    if (!hasStarted || !allDatasets.length) {
       setCards([]);
       setIsLoading(false);
       return;
@@ -144,12 +134,12 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     let cancelled = false;
     setIsLoading(true);
     setLoadError("");
-    loadCards([activeDataset])
+    loadCards(activeDataset ? [activeDataset] : allDatasets)
       .then((loaded) => { if (!cancelled) setCards(loaded.filter((card) => !isActionPoint(card))); })
-      .catch(() => { if (!cancelled) setLoadError("暂时无法读取这个产品的卡牌资料。"); })
+      .catch(() => { if (!cancelled) setLoadError("暂时无法读取卡牌资料。"); })
       .finally(() => { if (!cancelled) setIsLoading(false); });
     return () => { cancelled = true; };
-  }, [activeDataset, hasStarted]);
+  }, [activeDataset, allDatasets, hasStarted]);
 
   const categoryOptions = useMemo(() => unique(cards.map((card) => card.category)), [cards]);
   const rarityOptions = useMemo(() => unique(cards.map((card) => card.rarity)), [cards]);
@@ -180,31 +170,29 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   };
 
   const selectProduct = (productKey: string) => {
-    if (productKey === activeDataset?.productKey) return;
+    if (productKey === (activeDataset?.productKey ?? "")) return;
     setActiveProduct(productKey);
     setCards([]);
     setIsLoading(true);
     resetFilters();
   };
 
-  /** The color stays while products change; a product without it gives way to one that has it. */
+  /** The color stays while products change; a product without it gives way to all of them. */
   const chooseColor = (code: string) => {
     setSelectedColor(code);
-    const available = datasetsOf(allDatasets, code);
-    if (activeDataset && !available.includes(activeDataset)) selectProduct(available[0]?.productKey ?? "");
+    if (activeDataset && !datasetsOf(allDatasets, code).includes(activeDataset)) selectProduct("");
   };
 
   const selectSetupWork = (code: string) => {
     const work = works.find((item) => item.code === code);
     if (!work) return;
     setActiveWorkCode(work.code);
-    setActiveProduct(work.datasets[0]?.productKey ?? "");
     setSelectedColor("");
   };
 
   const startBuilding = () => {
-    if (!activeWork || !activeDataset) return;
-    setActiveProduct(activeDataset.productKey);
+    if (!activeWork) return;
+    setActiveProduct("");
     setCards([]);
     setIsLoading(true);
     setHasStarted(true);
@@ -372,7 +360,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
         </header>
 
         <div className="toolbar">
-          <ProductTabs activeKey={activeDataset?.productKey} datasets={datasets} onSelect={selectProduct} />
+          <ProductTabs activeKey={activeDataset?.productKey} cardCount={allDatasets.reduce((total, dataset) => total + dataset.cardCount, 0)} datasets={datasets} onSelect={selectProduct} />
           <FilterBar query={query} setQuery={setQuery} placeholder="卡名、编号或效果" isFiltered={isFiltered} onReset={() => { resetFilters(); setSelectedColor(""); }}>
             <EnergyChoice available={availableColors} canClear value={selectedColor} onChange={chooseColor} />
             <FilterSelect label="卡牌类型" allLabel="全部类型" options={categoryOptions} value={category} onChange={setCategory} />
@@ -389,7 +377,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
           ) : (
             <>
               <div className="result-bar">
-                <p className="result-line">{activeDataset?.setCode} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
+                <p className="result-line">{activeDataset?.setCode ?? "全部"} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
                 <PriceSort value={order} onChange={setOrder} />
               </div>
               {filteredCards.length ? (

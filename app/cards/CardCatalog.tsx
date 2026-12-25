@@ -101,7 +101,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
   const { datasets } = work;
   const { isReady, setWanted, wantedCount } = useCollection();
   const prices = usePrices([work.code]);
-  const [activeProduct, setActiveProduct] = useState(datasets[0]?.productKey ?? "");
+  const [activeProduct, setActiveProduct] = useState("");
   const [cards, setCards] = useState<UaCard[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -112,8 +112,9 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
   const [parallelOnly, setParallelOnly] = useState(false);
   const [order, setOrder] = useState<PriceOrder>("none");
   const [selected, setSelected] = useState<UaCard | null>(null);
+  // A single product is all there is; it goes by its own name.
   const activeDataset = useMemo(
-    () => datasets.find((dataset) => dataset.productKey === activeProduct),
+    () => datasets.length === 1 ? datasets[0] : datasets.find((dataset) => dataset.productKey === activeProduct),
     [activeProduct, datasets],
   );
   const officialListUrl = activeDataset?.officialListUrl ?? datasets[0]?.officialListUrl;
@@ -129,7 +130,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
   };
 
   const selectDataset = (productKey: string) => {
-    setActiveProduct(activeProduct === productKey ? "" : productKey);
+    setActiveProduct(productKey);
     setCards([]);
     resetCatalog();
   };
@@ -180,7 +181,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
       </SeriesHero>
 
       <div className="toolbar">
-        <ProductTabs activeKey={activeDataset?.productKey} clearHint="再次点击显示全系列" datasets={datasets} onSelect={selectDataset} />
+        <ProductTabs activeKey={activeDataset?.productKey} cardCount={selectedCardTotal} datasets={datasets} onSelect={selectDataset} />
         <FilterBar query={query} setQuery={setQuery} placeholder="卡名、编号或效果" isFiltered={isFiltered} onReset={resetCatalog}>
           <EnergyChoice canClear available={colorOptions} value={color} onChange={(code) => setColor(code || "all")} />
           <FilterSelect label="稀有度" allLabel="全部稀有度" options={rarityOptions} value={rarity} onChange={setRarity} />
@@ -197,7 +198,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
         ) : (
           <>
             <div className="result-bar">
-              <p className="result-line">{activeDataset?.setCode ?? "全系列"} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
+              <p className="result-line">{activeDataset?.setCode ?? "全部"} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
               <PriceSort value={order} onChange={setOrder} />
             </div>
             {filteredCards.length ? (

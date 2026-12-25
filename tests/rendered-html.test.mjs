@@ -206,6 +206,15 @@ test("a work that only has promotion cards goes by its own name", async () => {
   assert.doesNotMatch(html, /<strong>プロモーションカード<\/strong>/);
 });
 
+test("a work opens with the cards of all its products", async () => {
+  const tabs = async (code) => {
+    const html = await (await render(`/cards?series=${code}`)).text();
+    return [...html.matchAll(/role="tab" aria-selected="(\w+)">(.*?)<\/button>/g)].map(([, isSelected, label]) => [label.replace(/<[^>]+>/g, " ").trim(), isSelected === "true"]);
+  };
+  assert.deepEqual(await tabs("EVA"), [["全部 173", true], ["UA44BT 136", false], ["UA44ST 27", false], ["PR 10", false]]);
+  assert.deepEqual(await tabs("NEW"), [], "a single product leaves nothing to choose");
+});
+
 test("server-renders the official rules and current restriction table", async (t) => {
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });
