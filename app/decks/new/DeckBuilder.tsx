@@ -84,6 +84,8 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   const [activeWorkCode, setActiveWorkCode] = useState("");
   const [activeProduct, setActiveProduct] = useState("");
   const [cards, setCards] = useState<UaCard[]>([]);
+  /** Cards of each product that can go into a deck. */
+  const [sizes, setSizes] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [choices, setChoices] = useState(NO_FILTER);
@@ -191,6 +193,18 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       .finally(() => { if (!cancelled) setIsLoading(false); });
     return () => { cancelled = true; };
   }, [activeDataset, allDatasets, hasStarted]);
+
+  useEffect(() => {
+    if (!hasStarted) return;
+    let cancelled = false;
+    Promise.all(allDatasets.map(async (dataset) => (
+      [dataset.productKey, (await loadCards([dataset])).filter((card) => !isActionPoint(card)).length] as const
+    )))
+      .then((counts) => { if (!cancelled) setSizes(Object.fromEntries(counts)); })
+      .catch(() => undefined); // The list says that the cards cannot be read.
+    return () => { cancelled = true; };
+  }, [allDatasets, hasStarted]);
+  const sized = (dataset: UaDataset) => ({ ...dataset, cardCount: sizes[dataset.productKey] ?? dataset.cardCount });
 
   const options = useMemo(() => filterOptions(cards), [cards]);
   const applied = useDeferredValue(choices);
@@ -431,7 +445,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
         </header>
 
         <div className="toolbar">
-          <ProductTabs activeKey={activeDataset?.productKey} cardCount={allDatasets.reduce((total, dataset) => total + dataset.cardCount, 0)} datasets={datasets} onSelect={selectProduct} />
+          <ProductTabs activeKey={activeDataset?.productKey} cardCount={allDatasets.map(sized).reduce((total, dataset) => total + dataset.cardCount, 0)} datasets={datasets.map(sized)} onSelect={selectProduct} />
           <CardFilterBar colors={availableColors} fields={["category", "rarity", "energy", "trigger"]} filter={choices} isFiltered={isFiltering(choices) || ownedOnly} onChange={choose} onReset={resetFilters} options={options}>
             <FilterToggle checked={ownedOnly} onChange={setOwnedOnly}>已拥有</FilterToggle>
           </CardFilterBar>
