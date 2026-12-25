@@ -99,7 +99,7 @@ export function ActionPointPicker({ works }: { works: CollectionWork[] }) {
           </>
         )}
       </section>
-      {selected && <CardDetail card={selected} onClose={closeDetail} onOwned={(count) => change(selected, count)} onWanted={(count) => changeWanted(selected, count)} owned={entries[selected.image]?.count ?? 0} wanted={wantedCount(selected)} workCode={workOf.get(selected.image)?.code ?? ""} />}
+      {selected && <CardDetail card={selected} cards={cards} onClose={closeDetail} onOwned={(count) => change(selected, count)} onSelect={setSelected} onWanted={(count) => changeWanted(selected, count)} owned={entries[selected.image]?.count ?? 0} wanted={wantedCount(selected)} workCode={workOf.get(selected.image)?.code ?? ""} />}
     </>
   );
 }

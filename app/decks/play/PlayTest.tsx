@@ -35,6 +35,7 @@ export function PlayTest() {
 
 function DeckTable({ deck }: { deck: SavedDeck }) {
   const items = useMemo(() => deck.cards.filter((item) => !isActionPoint(item.card)), [deck]);
+  const cards = useMemo(() => items.map((item) => item.card), [items]);
   const copies = useMemo(
     () => items.flatMap(({ card, count }) => Array.from({ length: count }, (_, index): Copy => ({ card, id: `${card.image}-${index}` }))),
     [items],
@@ -103,8 +104,10 @@ function DeckTable({ deck }: { deck: SavedDeck }) {
       {selected && (
         <CardDetail
           card={selected}
+          cards={cards}
           onClose={closeDetail}
           onOwned={(count) => setCount(selected, count, { code: deck.seriesCode, name: deck.seriesName })}
+          onSelect={setSelected}
           onWanted={(count) => setWanted(selected, count, { code: deck.seriesCode, name: deck.seriesName })}
           owned={isReady ? entries[selected.image]?.count ?? 0 : null}
           wanted={isReady ? wantedCount(selected) : null}

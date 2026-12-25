@@ -2,6 +2,9 @@ import { useEffect, type RefObject } from "react";
 
 const DISMISS_DISTANCE = 120;
 const DISMISS_SPEED = 0.55;
+const SWIPE_DISTANCE = 56;
+/** Swipes from the edge of the screen belong to the browser. */
+const SCREEN_EDGE = 28;
 
 /**
  * Pulls a sheet down with the finger. The gesture starts anywhere on the sheet
@@ -59,4 +62,43 @@ export function useSheetDrag(target: RefObject<HTMLElement | null>, onDismiss: (
       sheet.removeEventListener("touchcancel", end);
     };
   }, [onDismiss, target]);
+}
+
+/** A swipe to the side with one finger; -1 is to the previous page and 1 to the next. */
+export function useSwipe(target: RefObject<HTMLElement | null>, onSwipe: (direction: -1 | 1) => void) {
+  useEffect(() => {
+    const element = target.current;
+    if (!element) return;
+    let start: { time: number; x: number; y: number } | null = null;
+
+    const begin = (event: TouchEvent) => {
+      const [touch] = event.touches;
+      // An enlarged page is moved about with the finger, and a field has its own cursor.
+      const isFree = event.touches.length === 1
+        && (window.visualViewport?.scale ?? 1) < 1.05
+        && touch.clientX > SCREEN_EDGE && touch.clientX < window.innerWidth - SCREEN_EDGE
+        && !(event.target instanceof HTMLInputElement);
+      start = isFree ? { time: event.timeStamp, x: touch.clientX, y: touch.clientY } : null;
+    };
+    const end = (event: TouchEvent) => {
+      if (!start) return;
+      const [touch] = event.changedTouches;
+      const distance = touch.clientX - start.x;
+      const isSwipe = Math.abs(distance) > SWIPE_DISTANCE
+        && Math.abs(distance) > Math.abs(touch.clientY - start.y) * 2
+        && event.timeStamp - start.time < 700;
+      start = null;
+      if (isSwipe) onSwipe(distance < 0 ? 1 : -1);
+    };
+    const cancel = () => { start = null; };
+
+    element.addEventListener("touchstart", begin, { passive: true });
+    element.addEventListener("touchend", end);
+    element.addEventListener("touchcancel", cancel);
+    return () => {
+      element.removeEventListener("touchstart", begin);
+      element.removeEventListener("touchend", end);
+      element.removeEventListener("touchcancel", cancel);
+    };
+  }, [onSwipe, target]);
 }

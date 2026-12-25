@@ -97,6 +97,8 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
   const [notice, setNotice] = useState("");
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [selected, setSelected] = useState<UaCard | null>(null);
+  /** Whether the selected card was chosen in the deck, and not in the list of all cards. */
+  const [isFromDeck, setIsFromDeck] = useState(false);
   /** The deck as it is in the database; null for a new one. */
   const [savedDeck, setSavedDeck] = useState<SavedDeck | null>(null);
   /** Moment of the version the changes are made to. */
@@ -318,6 +320,7 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
     else if (next > copies) setNotice(`${card.name} 已加入牌组`);
   };
   const closeDetail = useCallback(() => setSelected(null), []);
+  const selectFromGrid = useCallback((card: UaCard) => { setIsFromDeck(false); setSelected(card); }, []);
 
   const addCard = (card: UaCard) => setCopies(card, (deckEntries[card.image]?.count ?? 0) + 1);
 
@@ -459,12 +462,12 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
           ) : (
             <>
               <div className="result-bar">
-                <p className="result-line">{activeDataset?.setCode ?? "全部"} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
+                <p className="result-line">{activeDataset?.setCode ?? "全部"} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} />{activeDataset && <span className="result-line__product">{activeDataset.productName}</span>}</p>
                 <PriceSort value={order} onChange={setOrder} />
               </div>
               {filteredCards.length ? (
                 <CardGrid cards={sortedCards} listKey={[activeDataset?.productKey, ...Object.values(applied), ownedOnly, order].join("|")}>
-                  {(card) => <BuilderCard card={card} key={card.image} limit={limits.get(cardNumber(card))} onAdd={addFromGrid} onSelect={setSelected} owned={isCollectionReady ? entries[card.image]?.count ?? 0 : null} price={prices.find(card)?.sell ?? null} quantity={deckEntries[card.image]?.count || 0} />}
+                  {(card) => <BuilderCard card={card} key={card.image} limit={limits.get(cardNumber(card))} onAdd={addFromGrid} onSelect={selectFromGrid} owned={isCollectionReady ? entries[card.image]?.count ?? 0 : null} price={prices.find(card)?.sell ?? null} quantity={deckEntries[card.image]?.count || 0} />}
                 </CardGrid>
               ) : (
                 <div className="placeholder"><h2>暂无符合条件的卡牌</h2></div>
@@ -497,7 +500,12 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
           </div>
           {deckItems.length ? (
             <div className="deck-list">
-              {deckItems.map((item) => <button key={item.card.image} type="button" onClick={() => setCopies(item.card, item.count - 1)} aria-label={`移除一张 ${item.card.name}`}><img src={cardThumbnailUrl(item.card)} alt="" decoding="async" /><span>×{item.count}</span></button>)}
+              {deckItems.map((item) => (
+                <div key={item.card.image}>
+                  <button className="deck-list__card" type="button" onClick={() => setCopies(item.card, item.count - 1)} aria-label={`移除一张 ${item.card.name}`} title={`${cardNumber(item.card)} ${item.card.name}`}><img src={cardThumbnailUrl(item.card)} alt="" decoding="async" /><span>×{item.count}</span></button>
+                  <button className="deck-list__info" type="button" onClick={() => { setIsFromDeck(true); setSelected(item.card); }} aria-label={`查看${item.card.name}卡牌详情`} title="卡牌详情"><Icon name="info" /></button>
+                </div>
+              ))}
             </div>
           ) : (
             <div className="placeholder placeholder--small"><p>暂无卡牌</p></div>
@@ -513,10 +521,12 @@ export function DeckBuilder({ works }: { works: UaWork[] }) {
       {selected && activeWork && (
         <CardDetail
           card={selected}
+          cards={isFromDeck ? deckItems.map((item) => item.card) : sortedCards}
           inDeck={deckEntries[selected.image]?.count ?? 0}
           onClose={closeDetail}
           onDeck={(count) => setCopies(selected, count)}
           onOwned={(count) => setCount(selected, count, activeWork)}
+          onSelect={setSelected}
           onWanted={(count) => setWanted(selected, count, activeWork)}
           owned={isCollectionReady ? entries[selected.image]?.count ?? 0 : null}
           wanted={isCollectionReady ? wantedCount(selected) : null}

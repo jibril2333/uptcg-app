@@ -208,6 +208,9 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .card__number i { display: none; }
 .card__price { display: block; font: 650 15px/1.3 var(--condensed); }
 .result-line > .price-source { color: inherit; }
+/* Where nothing can point at the tab of a product, its full name stands here. */
+.result-line > .result-line__product { display: none; }
+@media (hover: none) { .result-line > .result-line__product { display: block; margin-left: 0; color: inherit; } }
 .result-line > .price-source:first-child { margin-left: 0; }
 @media (max-width: 639px) { .result-bar .result-line > span { display: block; margin-left: 0; } }
 @media (hover: hover) { button.card:hover .card__image, button.card__image:hover { outline: 3px solid var(--mark); outline-offset: 2px; } }
@@ -250,7 +253,15 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .sheet-backdrop[data-closing] .card-sheet { transform: translateY(40px); transition: transform .15s ease-in; }
 .card-sheet__scroll { width: 100%; overflow-y: auto; overscroll-behavior: contain; }
 .card-sheet__image { padding: 20px var(--edge-right) 20px var(--edge-left); background: var(--fill); }
-.card-sheet__image img { width: min(58vw, 270px); height: auto; aspect-ratio: 600 / 838; margin: 0 auto; border-radius: 4.6% / 3.3%; background-size: cover; }
+.card-sheet__picture { position: relative; width: min(58vw, 270px); margin: 0 auto; }
+.card-sheet__enlarge { width: 100%; display: block; padding: 0; border: 0; border-radius: 4.6% / 3.3%; background: none; cursor: zoom-in; }
+:is(.card-sheet__picture, .card-enlarged) img { width: 100%; height: auto; aspect-ratio: 600 / 838; border-radius: 4.6% / 3.3%; background-size: cover; }
+/* Beside the picture, or on its edges where there is no room beside it. */
+.card-sheet__step { position: absolute; top: calc(50% - 20px); left: -54px; box-shadow: 0 1px 6px rgb(18 21 27 / .3); }
+.card-sheet__step ~ .card-sheet__step { right: -54px; left: auto; }
+.card-sheet__step:disabled { visibility: hidden; }
+.card-enlarged { position: fixed; z-index: 3; inset: 0; display: grid; place-items: center; padding: 0; border: 0; background: rgb(18 21 27 / .92); cursor: zoom-out; animation: dim .16s; }
+.card-enlarged img { width: min(100vw, (100dvh - 24px) * 600 / 838); }
 .card-sheet__content { padding: 18px var(--edge-right) calc(24px + env(safe-area-inset-bottom)) var(--edge-left); }
 .card-sheet__close { position: absolute; z-index: 2; top: 12px; right: max(12px, env(safe-area-inset-right)); }
 .card-sheet__number { display: flex; align-items: center; gap: 8px; color: var(--muted); font: 600 17px/1.3 var(--condensed); }
@@ -366,7 +377,10 @@ button.series-choice, .series-choice > a { display: grid; align-content: start; 
 .energy-curve i { background: var(--fill); }
 .energy-curve small { padding-top: 3px; color: var(--muted); font-size: 13px; }
 .deck-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; }
-.deck-list button { position: relative; padding: 0; border: 0; background: none; }
+.deck-list > div { position: relative; }
+.deck-list__card { position: relative; width: 100%; display: block; padding: 0; border: 0; background: none; }
+.deck-list__info { position: absolute; bottom: 3px; left: 3px; width: 23px; height: 23px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--paper); font-size: 13px; }
+.deck-list__info::after { content: ""; position: absolute; inset: -8px -4px -4px -4px; }
 .deck-list img { width: 100%; aspect-ratio: 600 / 838; border-radius: 4.6% / 3.3%; }
 .deck-list span { position: absolute; right: 3px; bottom: 3px; padding: 2px 6px; border-radius: 4px; color: #fff; background: var(--text); font: 700 14px/1.2 var(--condensed); }
 @media (max-width: 699px) {
@@ -482,7 +496,9 @@ a.row > .icon { color: var(--muted); }
   .card-sheet__scroll { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .card-sheet__image { padding: 28px; }
   /* The whole card stays in view beside its text. */
-  .card-sheet__image img { position: sticky; top: 28px; width: min(100%, (100dvh - 84px - var(--room-below)) * 600 / 838); }
+  .card-sheet__picture { position: sticky; top: 28px; width: min(100%, (100dvh - 84px - var(--room-below)) * 600 / 838); }
+  .card-sheet__step { left: -20px; }
+  .card-sheet__step ~ .card-sheet__step { right: -20px; }
   .card-sheet__content { padding: 28px 32px 28px 28px; }
   .card-sheet h2 { padding-right: 40px; font-size: 20px; }
 }
@@ -605,7 +621,9 @@ a.row > .icon { color: var(--muted); }
   .work-header__back { top: calc(50% - 20px); }
   .sheet-backdrop { --room: 12px; }
   .card-sheet__image { padding: 16px; }
-  .card-sheet__image img { top: 16px; width: min(100%, (100dvh - 44px - var(--room-below)) * 600 / 838); }
+  .card-sheet__picture { top: 16px; width: min(100%, (100dvh - 44px - var(--room-below)) * 600 / 838); }
+  .card-sheet__step { left: -12px; }
+  .card-sheet__step ~ .card-sheet__step { right: -12px; }
   .card-sheet__content { padding: 18px 24px 20px; }
 }
 @media (max-height: 500px) and (min-width: 560px) {

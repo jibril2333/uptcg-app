@@ -187,7 +187,7 @@ function WorkCollection({ entries, isReady, notice, onBack, owned, setCount, set
         )}
       </section>
 
-      {selected && <CardDetail card={selected} onClose={closeDetail} onOwned={(count) => setCardCount(selected, count)} onWanted={(count) => setCardWanted(selected, count)} owned={isReady ? entries[selected.image]?.count ?? 0 : null} wanted={isReady ? wantedCount(selected) : null} workCode={work.code} />}
+      {selected && <CardDetail card={selected} cards={sortedCards} onClose={closeDetail} onOwned={(count) => setCardCount(selected, count)} onSelect={setSelected} onWanted={(count) => setCardWanted(selected, count)} owned={isReady ? entries[selected.image]?.count ?? 0 : null} wanted={isReady ? wantedCount(selected) : null} workCode={work.code} />}
     </>
   );
 }

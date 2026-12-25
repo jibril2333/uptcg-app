@@ -8,18 +8,22 @@ import { CountStepper } from "../collection/CollectionCard";
 import { PriceTable } from "../prices/PriceTable";
 import { energyPalette, EnergyValue, Rarity } from "./energy";
 import { Icon } from "./Icon";
-import { useSheetDrag } from "./sheet-drag";
+import { useSheetDrag, useSwipe } from "./sheet-drag";
 
 /** Matches the `sink` animation. */
 const CLOSING_TIME = 160;
 
-export function CardDetail({ card, inDeck, onClose: onClosed, onDeck, onOwned, onWanted, owned, wanted, workCode }: {
+export function CardDetail({ card, cards, inDeck, onClose: onClosed, onDeck, onOwned, onSelect, onWanted, owned, wanted, workCode }: {
   card: UaCard;
+  /** The list the card was chosen from, in the order shown. */
+  cards: UaCard[];
   /** Copies in the deck that is being built. */
   inDeck?: number;
   onClose: () => void;
   onDeck?: (count: number) => void;
   onOwned: (count: number) => void;
+  /** Another card of the list. */
+  onSelect: (card: UaCard) => void;
   onWanted: (count: number) => void;
   /** Copies in the collection; null until they are known. */
   owned: number | null;
@@ -29,7 +33,9 @@ export function CardDetail({ card, inDeck, onClose: onClosed, onDeck, onOwned, o
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const [isClosing, setIsClosing] = useState(false);
+  const [isEnlarged, setIsEnlarged] = useState(false);
   const onClose = useCallback(() => setIsClosing(true), []);
   useSheetDrag(sheet, onClose);
 
@@ -40,18 +46,43 @@ export function CardDetail({ card, inDeck, onClose: onClosed, onDeck, onOwned, o
     return () => window.clearTimeout(timer);
   }, [isClosing, onClosed]);
 
+  // A card that has left the list, such as one no longer owned, keeps its place in it.
+  const index = cards.findIndex((item) => item.image === card.image);
+  const [place, setPlace] = useState(index);
+  const previous = cards[(index < 0 ? place : index) - 1];
+  const next = cards[index < 0 ? place : index + 1];
+  const step = useCallback((direction: -1 | 1) => {
+    const target = direction < 0 ? previous : next;
+    if (!target) return;
+    setPlace(cards.indexOf(target));
+    onSelect(target);
+    scroller.current?.scrollTo(0, 0);
+  }, [cards, next, onSelect, previous]);
+  useSwipe(sheet, step);
+
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (isEnlarged) setIsEnlarged(false);
+        else onClose();
+      }
+      if (event.target instanceof HTMLInputElement || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "ArrowLeft") step(-1);
+      if (event.key === "ArrowRight") step(1);
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [isEnlarged, onClose, step]);
+
   useEffect(() => {
     const opener = document.activeElement;
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", closeOnEscape);
     document.documentElement.classList.add("has-sheet");
     closeButton.current?.focus({ preventScroll: true });
     return () => {
-      window.removeEventListener("keydown", closeOnEscape);
       document.documentElement.classList.remove("has-sheet");
       if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
     };
-  }, [onClose]);
+  }, []);
 
   const facts = [
     ["颜色 / 能量", <EnergyValue key="energy" value={card.needEnergy} />],
@@ -66,6 +97,9 @@ export function CardDetail({ card, inDeck, onClose: onClosed, onDeck, onOwned, o
     ["触发", card.trigger],
   ];
 
+  // Another card begins with its thumbnail, not with the picture of the last one.
+  const picture = <img key={card.image} src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} width="600" height="838" style={{ backgroundImage: `url("${cardThumbnailUrl(card)}")` }} />;
+
   return (
     <div className="sheet-backdrop" data-closing={isClosing || undefined} role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) onClose(); }}>
       <section
@@ -75,8 +109,14 @@ export function CardDetail({ card, inDeck, onClose: onClosed, onDeck, onOwned, o
         aria-modal="true"
         aria-labelledby="card-sheet-title"
       >
-        <div className="card-sheet__scroll">
-          <div className="card-sheet__image" style={energyPalette(cardColor(card))}><img src={cardImageUrl(card)} alt={`${card.cardNo} ${card.name}`} width="600" height="838" style={{ backgroundImage: `url("${cardThumbnailUrl(card)}")` }} /></div>
+        <div className="card-sheet__scroll" ref={scroller}>
+          <div className="card-sheet__image" style={energyPalette(cardColor(card))}>
+            <div className="card-sheet__picture">
+              <button className="card-sheet__enlarge" type="button" aria-label="放大图片" onClick={() => setIsEnlarged(true)}>{picture}</button>
+              <button className="card-sheet__step round-button" type="button" aria-label="上一张" disabled={!previous} onClick={() => step(-1)}><Icon name="back" /></button>
+              <button className="card-sheet__step round-button" type="button" aria-label="下一张" disabled={!next} onClick={() => step(1)}><Icon name="forward" /></button>
+            </div>
+          </div>
           <div className="card-sheet__content">
             <p className="card-sheet__number">{card.cardNo}{card.rarity && <Rarity value={card.rarity} />}</p>
             <h2 id="card-sheet-title">{card.name}</h2>
@@ -100,6 +140,7 @@ export function CardDetail({ card, inDeck, onClose: onClosed, onDeck, onOwned, o
         </div>
         <button ref={closeButton} className="card-sheet__close round-button" type="button" aria-label="关闭卡牌详情" onClick={onClose}><Icon name="close" /></button>
       </section>
+      {isEnlarged && <button className="card-enlarged" type="button" aria-label="关闭图片" onClick={() => setIsEnlarged(false)}>{picture}</button>}
     </div>
   );
 }

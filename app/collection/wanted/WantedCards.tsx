@@ -30,6 +30,7 @@ export function WantedCards() {
   }, [kept, wanted]);
   const prices = usePrices(listed.map((entry) => entry.workCode));
   const inOrder = (items: CollectionEntry[]) => orderByPrice(items, order, (entry) => prices.find(entry.card)?.sell);
+  const shown = inOrder(listed);
 
   const keep = (entry: CollectionEntry) => {
     setKept((current) => ({ ...current, [entry.card.image]: entry }));
@@ -65,7 +66,7 @@ export function WantedCards() {
             <PriceSort value={order} onChange={setOrder} />
           </div>
           <div className="card-grid">
-            {inOrder(listed).map((entry) => {
+            {shown.map((entry) => {
               const { card } = entry;
               const toBuy = wantedCount(card);
               return (
@@ -91,8 +92,10 @@ export function WantedCards() {
       {selected && (
         <CardDetail
           card={selected.card}
+          cards={shown.map((entry) => entry.card)}
           onClose={closeDetail}
           onOwned={(count) => setCount(selected.card, count, keep(selected))}
+          onSelect={(card) => setSelected(shown.find((entry) => entry.card.image === card.image) ?? null)}
           onWanted={(count) => setWanted(selected.card, count, keep(selected))}
           owned={entries[selected.card.image]?.count ?? 0}
           wanted={wantedCount(selected.card)}

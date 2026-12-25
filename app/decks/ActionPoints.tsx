@@ -27,6 +27,7 @@ export function ActionPoints() {
     return [...items.values()].sort((a, b) => a.workCode.localeCompare(b.workCode) || a.card.imageFileName.localeCompare(b.card.imageFileName));
   }, [owned, removed]);
   const prices = usePrices(listed.map((entry) => entry.workCode));
+  const shown = orderByPrice(listed, order, (entry) => prices.find(entry.card)?.sell);
 
   const change = (card: UaCard, count: number) => {
     const entry = listed.find((item) => item.card.image === card.image);
@@ -55,7 +56,7 @@ export function ActionPoints() {
             <PriceSort value={order} onChange={setOrder} />
           </div>
           <div className="card-grid">
-            {orderByPrice(listed, order, (entry) => prices.find(entry.card)?.sell).map((entry) => (
+            {shown.map((entry) => (
               <CollectionCard
                 card={entry.card}
                 count={entries[entry.card.image]?.count || 0}
@@ -74,8 +75,10 @@ export function ActionPoints() {
       {selected && (
         <CardDetail
           card={selected.card}
+          cards={shown.map((entry) => entry.card)}
           onClose={closeDetail}
           onOwned={(count) => change(selected.card, count)}
+          onSelect={(card) => setSelected(shown.find((entry) => entry.card.image === card.image) ?? null)}
           onWanted={(count) => setWanted(selected.card, count, { code: selected.workCode, name: selected.workName })}
           owned={entries[selected.card.image]?.count ?? 0}
           wanted={wantedCount(selected.card)}

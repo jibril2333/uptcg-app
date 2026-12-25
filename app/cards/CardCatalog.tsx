@@ -148,6 +148,11 @@ function SearchResults({ found, foundWorks, onMore, onOpen, works }: {
     if (work) ask(work.code);
   }, [ask]);
   const closeDetail = useCallback(() => setSelected(null), []);
+  /** The search goes on where the cards found so far come to an end. */
+  const select = useCallback((card: UaCard) => {
+    setSelected(card);
+    if (cards.length < found.total && cards.indexOf(card) >= cards.length - 6) onMore();
+  }, [cards, found, onMore]);
   const work = selected && workOf.get(selected.image);
 
   return (
@@ -170,8 +175,10 @@ function SearchResults({ found, foundWorks, onMore, onOpen, works }: {
       {selected && work && (
         <CardDetail
           card={selected}
+          cards={cards}
           onClose={closeDetail}
           onOwned={(count) => setCount(selected, count, work)}
+          onSelect={select}
           onWanted={(count) => setWanted(selected, count, work)}
           owned={isReady ? entries[selected.image]?.count ?? 0 : null}
           wanted={isReady ? wantedCount(selected) : null}
@@ -256,7 +263,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
         ) : (
           <>
             <div className="result-bar">
-              <p className="result-line">{activeDataset?.setCode ?? "全部"} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} /></p>
+              <p className="result-line">{activeDataset?.setCode ?? "全部"} · <strong>{filteredCards.length}</strong> / {cards.length} 张<PriceSource prices={prices} />{activeDataset && <span className="result-line__product">{activeDataset.productName}</span>}</p>
               <PriceSort value={order} onChange={setOrder} />
             </div>
             {filteredCards.length ? (
@@ -270,7 +277,7 @@ function WorkCards({ onBack, work }: { onBack: () => void; work: UaWork }) {
         )}
       </section>
 
-      {selected && <CardDetail card={selected} onClose={closeDetail} onOwned={(count) => setCount(selected, count, work)} onWanted={(count) => setWanted(selected, count, work)} owned={isReady ? entries[selected.image]?.count ?? 0 : null} wanted={isReady ? wantedCount(selected) : null} workCode={work.code} />}
+      {selected && <CardDetail card={selected} cards={sortedCards} onClose={closeDetail} onOwned={(count) => setCount(selected, count, work)} onSelect={setSelected} onWanted={(count) => setWanted(selected, count, work)} owned={isReady ? entries[selected.image]?.count ?? 0 : null} wanted={isReady ? wantedCount(selected) : null} workCode={work.code} />}
     </>
   );
 }
