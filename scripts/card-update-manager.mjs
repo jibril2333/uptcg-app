@@ -66,7 +66,28 @@ function catalogStatus(catalog = {}) {
   };
 }
 
-function runOfficialSync({ cardAssetRoot, cardDataRoot, root }) {
+/** The works that have more cards than before, the largest gain first. */
+function addedCards(previous, next) {
+  const count = (products) => products.reduce((total, product) => total + (Number(product.cardCount) || 0), 0);
+  const before = Object.groupBy(previous.series ?? [], (product) => product.workCode);
+  return Object.entries(Object.groupBy(next.series, (product) => product.workCode))
+    .map(([workCode, products]) => {
+      const known = before[workCode] ?? [];
+      return {
+        count: count(products) - count(known),
+        isNew: !known.length,
+        products: products
+          .filter((product) => product.cardCount > count(known.filter((item) => item.productKey === product.productKey)))
+          .map((product) => product.setCode),
+        title: products[0].workTitle,
+        workCode,
+      };
+    })
+    .filter((work) => work.count > 0)
+    .sort((a, b) => b.count - a.count);
+}
+
+export function runOfficialSync({ cardAssetRoot, cardDataRoot, root }) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(root, "scripts/sync-ua-cards.mjs"), "--all", "--refresh"], {
       env: {
@@ -74,13 +95,20 @@ function runOfficialSync({ cardAssetRoot, cardDataRoot, root }) {
         UPTCG_CARD_ASSET_DIR: cardAssetRoot,
         UPTCG_CARD_DATA_DIR: cardDataRoot,
       },
-      stdio: "inherit",
+      stdio: ["inherit", "inherit", "inherit", "ipc"],
     });
+    let ended;
+    let failure = "";
     child.once("error", reject);
-    child.once("exit", (code, signal) => {
-      if (code === 0) resolve();
-      else reject(new Error(`卡牌同步程序异常结束（${signal || `exit ${code}`}）`));
-    });
+    child.on("message", (message) => { failure = message.failure; });
+    child.once("exit", (code, signal) => { ended = { code, signal }; finish(); });
+    // What the program reported can arrive after its exit, but not after this.
+    child.once("disconnect", finish);
+    function finish() {
+      if (!ended || child.connected) return;
+      if (ended.code === 0) resolve();
+      else reject(new Error(failure || `卡牌同步程序异常结束（${ended.signal || `exit ${ended.code}`}）`));
+    }
   });
 }
 
@@ -140,11 +168,11 @@ export function createCardUpdateManager({
     updatePromise = (async () => {
       try {
         await saveState();
-        const previousCatalog = catalogStatus(getCatalog());
+        const previousCatalog = getCatalog();
         await runSync({ cardAssetRoot, cardDataRoot, root, source });
         const catalog = JSON.parse(await readFile(path.join(cardDataRoot, "catalog.json"), "utf8"));
         if (!Array.isArray(catalog.series)) throw new Error("更新后的卡表目录格式不正确");
-        const nextCatalog = catalogStatus(catalog);
+        const added = addedCards(previousCatalog, catalog);
         onCatalogUpdated(catalog);
         state.lastSuccessAt = now().toISOString();
         state.lastError = null;
@@ -152,10 +180,9 @@ export function createCardUpdateManager({
           productCount: catalog.series.length,
           syncedAt: state.lastSuccessAt,
         });
-        const addedCardCount = Math.max(0, nextCatalog.cardCount - previousCatalog.cardCount);
-        if (addedCardCount > 0) {
+        if (added.length) {
           try {
-            await notify({ status: "success", addedCardCount, catalog: nextCatalog, source });
+            await notify({ status: "success", added, source });
           } catch (error) {
             console.error(`ntfy notification failed: ${error instanceof Error ? error.message : error}`);
           }

@@ -84,7 +84,23 @@ async function fetchWithRetry(url, attempts = 3) {
       if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, attempt * 500));
     }
   }
-  throw new Error(`Failed to fetch ${url}: ${lastError?.message ?? lastError}`);
+  throw new Error(`Failed to fetch ${url}: ${lastError?.message ?? lastError}`, { cause: lastError });
+}
+
+/** The reason of a failure in the words of the settings page and the notification. */
+function reasonOf(error) {
+  const status = error.cause?.message?.match(/^\d{3}/)?.[0];
+  if (status) return `官网返回 HTTP ${status}`;
+  return error.cause ? "官网无法连接" : error.message;
+}
+
+/** Hands the server a failure that a person can read; the log keeps the details. */
+function report(failure) {
+  process.exitCode = 1;
+  return new Promise((resolve) => {
+    if (process.send) process.send({ failure }, resolve);
+    else resolve();
+  });
 }
 
 async function runPool(items, concurrency, worker) {
@@ -128,7 +144,7 @@ function parseListPage(html, seriesId) {
   }
 
   if (!cards.length || (resultCount && cards.length !== resultCount)) {
-    throw new Error(`Expected ${resultCount || "some"} cards for ${seriesId}, parsed ${cards.length}`);
+    throw new Error(`卡牌张数不符（官网 ${resultCount} 张，读到 ${cards.length} 张）`);
   }
 
   return { cards, productName, resultCount };
@@ -464,7 +480,10 @@ async function syncMixedSeries(seriesId, prefetchedListHtml = null) {
 
 const catalog = await loadCatalog();
 const seriesIds = syncAll
-  ? discoverSeriesIds(await fetchWithRetry(`${OFFICIAL_ORIGIN}/jp/cardlist/?search=true`))
+  ? discoverSeriesIds(await fetchWithRetry(`${OFFICIAL_ORIGIN}/jp/cardlist/?search=true`).catch(async (error) => {
+    await report(`产品列表读取失败：${reasonOf(error)}`);
+    throw error;
+  }))
   : requestedSeriesIds;
 
 if (syncAll) {
@@ -497,7 +516,7 @@ for (const seriesId of seriesIds) {
     catalog.series.sort((a, b) => a.seriesId.localeCompare(b.seriesId));
     await saveCatalog(catalog);
   } catch (error) {
-    failures.push({ error: error.message, seriesId });
+    failures.push({ reason: reasonOf(error), seriesId });
     console.error(`Series ${seriesId} failed: ${error.message}`);
   }
 }
@@ -505,5 +524,9 @@ await saveCatalog(catalog);
 console.log(`Catalog sync complete: ${seriesIds.length - failures.length}/${seriesIds.length} products available.`);
 if (failures.length) {
   console.error(`Failed series: ${failures.map((failure) => failure.seriesId).join(", ")}`);
-  process.exitCode = 1;
+  const names = failures.map(({ seriesId }) => MIXED_SERIES_META[seriesId]?.setCode
+    ?? catalog.series.find((item) => item.seriesId === seriesId)?.setCode
+    ?? seriesId);
+  const products = names.length > 3 ? `${names.slice(0, 3).join("、")} 等 ${names.length} 个产品` : names.join("、");
+  await report(`${products} 读取失败：${failures[0].reason}`);
 }

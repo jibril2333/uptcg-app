@@ -44,6 +44,9 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/node_modules/sharp ./node_modules/sharp
 COPY --from=build --chown=node:node /app/node_modules/@img ./node_modules/@img
 COPY --from=build --chown=node:node /app/node_modules/detect-libc ./node_modules/detect-libc
+# The names of the site and of the works, for the notifications.
+COPY --chown=node:node app/series-data.ts ./app/series-data.ts
+COPY --chown=node:node app/site.ts ./app/site.ts
 COPY --chown=node:node scripts/action-points.mjs ./scripts/action-points.mjs
 COPY --chown=node:node scripts/card-list.mjs ./scripts/card-list.mjs
 COPY --chown=node:node scripts/thumbnail.mjs ./scripts/thumbnail.mjs

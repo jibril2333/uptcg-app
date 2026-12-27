@@ -1,7 +1,27 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { series } from "../app/series-data.ts";
+import { SITE_SHORT_NAME } from "../app/site.ts";
 
 const SETTINGS_FILE = "ntfy-settings.json";
+/** Several sites send to the same phone. Every message starts with the picture
+ *  and the name of this one; only a failure has a second picture. */
+const SITE_TAG = "flower_playing_cards";
+const MAXIMUM_LINES = 8;
+
+const workNames = new Map(series.map((work) => [work.code, work.name]));
+
+/** One line for each work: its name, its products with new cards, how many. */
+function addedLines(added) {
+  const lines = added.map(({ count, isNew, products, title, workCode }) => [
+    workNames.get(workCode) ?? (title || workCode),
+    isNew ? "新作品" : "",
+    ...products,
+    `+${count}`,
+  ].filter(Boolean).join(" "));
+  if (lines.length <= MAXIMUM_LINES) return lines;
+  return [...lines.slice(0, MAXIMUM_LINES), `另有 ${lines.length - MAXIMUM_LINES} 个作品`];
+}
 
 function cleanString(value, maximum) {
   return typeof value === "string" ? value.trim().slice(0, maximum) : "";
@@ -89,7 +109,7 @@ export function createNtfyManager({ cardDataRoot, fetchImpl = fetch, now = () =>
     return publicSettings();
   }
 
-  async function publish({ message, priority = 3, tags = "cards", title }, { force = false } = {}) {
+  async function publish({ event, isFailure = false, message }, { force = false } = {}) {
     if (!force && !settings.enabled) return { skipped: true };
     if (!settings.topic) throw new Error("请先填写并保存 ntfy Topic");
 
@@ -100,9 +120,9 @@ export function createNtfyManager({ cardDataRoot, fetchImpl = fetch, now = () =>
       const response = await fetchImpl(settings.serverUrl, {
         body: JSON.stringify({
           message,
-          priority,
-          tags: tags.split(",").filter(Boolean),
-          title,
+          priority: isFailure ? 4 : 3,
+          tags: isFailure ? [SITE_TAG, "warning"] : [SITE_TAG],
+          title: `${SITE_SHORT_NAME} · ${event}`,
           topic: settings.topic,
         }),
         headers,
@@ -122,32 +142,17 @@ export function createNtfyManager({ cardDataRoot, fetchImpl = fetch, now = () =>
   }
 
   async function sendTest() {
-    await publish({
-      message: "ntfy 通知配置正常。",
-      priority: 3,
-      tags: "white_check_mark,cards",
-      title: "UPTCG 测试通知",
-    }, { force: true });
+    await publish({ event: "测试通知", message: "通知设置有效" }, { force: true });
     return publicSettings();
   }
 
-  async function notifyCardUpdate(event) {
-    if (event.status === "success") {
-      const catalog = event.catalog || {};
-      await publish({
-        message: `发现 ${event.addedCardCount || 0} 张新卡片。当前已收录 ${catalog.workCount || 0} 个作品、${catalog.productCount || 0} 个分类，共 ${catalog.cardCount || 0} 张卡牌。`,
-        priority: 3,
-        tags: "white_check_mark,cards",
-        title: "UPTCG 发现新卡片",
-      });
+  async function notifyCardUpdate({ added, error, status }) {
+    if (status === "success") {
+      const count = added.reduce((total, work) => total + work.count, 0);
+      await publish({ event: `新卡 ${count} 张`, message: addedLines(added).join("\n") });
       return;
     }
-    await publish({
-      message: event.error || "卡牌数据更新未完成，请打开设置页查看。",
-      priority: 4,
-      tags: "warning,cards",
-      title: "UPTCG 卡牌数据更新失败",
-    });
+    await publish({ event: "卡表更新失败", isFailure: true, message: error || "原因不明" });
   }
 
   return { configure, initialize, notifyCardUpdate, publicSettings, sendTest };

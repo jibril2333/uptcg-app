@@ -58,7 +58,7 @@ docker compose up -d
 
 ## 开发
 
-需要 Node.js 22.13 或更高版本。
+需要 Node.js 22.18 或更高版本。
 
 ```bash
 npm install

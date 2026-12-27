@@ -33,22 +33,39 @@ test("ntfy settings persist securely and publish with bearer authentication", as
   assert.equal(requests[0].init.headers.authorization, "Bearer tk_secret");
   assert.equal(requests[0].init.headers["content-type"], "application/json; charset=utf-8");
   assert.deepEqual(JSON.parse(requests[0].init.body), {
-    message: "ntfy 通知配置正常。",
+    message: "通知设置有效",
     priority: 3,
-    tags: ["white_check_mark", "cards"],
-    title: "UPTCG 测试通知",
+    tags: ["flower_playing_cards"],
+    title: "UA Deck · 测试通知",
     topic: "uptcg-alerts",
   });
   await manager.notifyCardUpdate({
-    addedCardCount: 3,
-    catalog: { cardCount: 103, productCount: 4, workCount: 2 },
+    added: [
+      { count: 128, isNew: true, products: ["UA60BT"], title: "新作のタイトル", workCode: "ZZZ" },
+      { count: 14, isNew: false, products: ["UA44BT", "PR"], title: "ヱヴァンゲリヲン新劇場版", workCode: "EVA" },
+    ],
     status: "success",
   });
   assert.deepEqual(JSON.parse(requests[1].init.body), {
-    message: "发现 3 张新卡片。当前已收录 2 个作品、4 个分类，共 103 张卡牌。",
+    message: "新作のタイトル 新作品 UA60BT +128\n新世紀福音戰士 UA44BT PR +14",
     priority: 3,
-    tags: ["white_check_mark", "cards"],
-    title: "UPTCG 发现新卡片",
+    tags: ["flower_playing_cards"],
+    title: "UA Deck · 新卡 142 张",
+    topic: "uptcg-alerts",
+  });
+  await manager.notifyCardUpdate({
+    added: Array.from({ length: 10 }, (_, index) => ({ count: 1, isNew: false, products: ["PR"], title: `作品${index}`, workCode: `Z${index}` })),
+    status: "success",
+  });
+  const long = JSON.parse(requests[2].init.body).message.split("\n");
+  assert.equal(long.length, 9);
+  assert.equal(long.at(-1), "另有 2 个作品");
+  await manager.notifyCardUpdate({ error: "UA25BT 读取失败：官网返回 HTTP 503", status: "failure" });
+  assert.deepEqual(JSON.parse(requests[3].init.body), {
+    message: "UA25BT 读取失败：官网返回 HTTP 503",
+    priority: 4,
+    tags: ["flower_playing_cards", "warning"],
+    title: "UA Deck · 卡表更新失败",
     topic: "uptcg-alerts",
   });
   assert.equal(manager.publicSettings().lastSentAt, "2026-08-02T12:00:00.000Z");
@@ -67,7 +84,7 @@ test("ntfy notifications can be disabled and reject unsafe server URLs", async (
   });
   await manager.initialize();
   await manager.configure({ enabled: false, serverUrl: "https://ntfy.sh", topic: "uptcg" });
-  await manager.notifyCardUpdate({ status: "success", catalog: { cardCount: 1, productCount: 1, workCount: 1 } });
+  await manager.notifyCardUpdate({ added: [{ count: 1, isNew: false, products: ["PR"], workCode: "EVA" }], status: "success" });
   assert.equal(calls, 0);
   await assert.rejects(
     manager.configure({ enabled: true, serverUrl: "http://ntfy.example.com", topic: "uptcg" }),

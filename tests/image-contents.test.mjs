@@ -12,6 +12,10 @@ test("the image contains every script the server needs", async () => {
     const source = await read(`scripts/${script}`);
     for (const [, name] of source.matchAll(/from "\.\/([\w-]+\.mjs)"|import\("\.\/([\w-]+\.mjs)"\)/g)) if (name) needed.add(name);
     assert.ok(dockerfile.includes(`scripts/${script} ./scripts/${script}`), `${script} is missing from the Dockerfile`);
+    for (const [, file] of source.matchAll(/from "\.\.\/(app\/[\w/-]+\.ts)"/g)) {
+      assert.ok(dockerfile.includes(`${file} ./${file}`), `${file} is missing from the Dockerfile`);
+      assert.doesNotMatch(await read(file), /^import /m, `${file} needs files that the image does not contain`);
+    }
   }
   assert.ok(needed.has("action-points.mjs"));
 });
