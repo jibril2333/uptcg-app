@@ -260,6 +260,16 @@ async function ntfyResponse(request) {
   }
 }
 
+/** The iOS app reports at each start until when it can be opened. */
+async function appResponse(request) {
+  if (request.method !== "PUT") return jsonResponse({ error: "method_not_allowed" }, 405);
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    return jsonResponse({ error: "json_required" }, 415);
+  }
+  const body = await request.json().catch(() => null);
+  return await ntfyManager.noteApp(body?.until) ? jsonResponse({ ok: true }) : jsonResponse({ error: "until_invalid" }, 400);
+}
+
 const server = createServer(async (incoming, outgoing) => {
   try {
     const origin = `http://${incoming.headers.host || `localhost:${port}`}`;
@@ -276,6 +286,10 @@ const server = createServer(async (incoming, outgoing) => {
     }
     if (new URL(request.url).pathname === "/api/ntfy") {
       await sendResponse(incoming, outgoing, await ntfyResponse(request));
+      return;
+    }
+    if (new URL(request.url).pathname === "/api/app") {
+      await sendResponse(incoming, outgoing, await appResponse(request));
       return;
     }
     if (new URL(request.url).pathname === "/api/action-points") {

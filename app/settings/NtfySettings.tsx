@@ -8,6 +8,8 @@ type NtfySettings = {
   lastError: string | null;
   lastSentAt: string | null;
   serverUrl: string;
+  /** Null as long as none has been saved. */
+  siteUrl: string | null;
   topic: string;
 };
 
@@ -28,6 +30,7 @@ async function responseData(response: Response) {
 export function NtfySettingsPanel() {
   const [settings, setSettings] = useState<NtfySettings | null>(null);
   const [serverUrl, setServerUrl] = useState("https://ntfy.sh");
+  const [siteUrl, setSiteUrl] = useState("");
   const [topic, setTopic] = useState("");
   const [token, setToken] = useState("");
   const [enabled, setEnabled] = useState(false);
@@ -38,6 +41,7 @@ export function NtfySettingsPanel() {
   const applySettings = useCallback((next: NtfySettings) => {
     setSettings(next);
     setServerUrl(next.serverUrl);
+    setSiteUrl(next.siteUrl ?? window.location.origin);
     setTopic(next.topic);
     setEnabled(next.enabled);
     setToken("");
@@ -55,6 +59,7 @@ export function NtfySettingsPanel() {
     clearToken,
     enabled,
     serverUrl,
+    siteUrl,
     topic,
     ...(token.trim() ? { token: token.trim() } : {}),
   });
@@ -120,6 +125,10 @@ export function NtfySettingsPanel() {
         <label className="row">
           <span>Topic</span>
           <input required={enabled} value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="ua-deck-alerts" />
+        </label>
+        <label className="row">
+          <span>跳转网址</span>
+          <input type="url" inputMode="url" value={siteUrl} onChange={(event) => setSiteUrl(event.target.value)} placeholder="https://ua.example.com" />
         </label>
         <div className="row">
           <label htmlFor="ntfy-token">访问令牌</label>

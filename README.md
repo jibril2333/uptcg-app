@@ -30,6 +30,10 @@ docker compose up -d
 
 > 应用不含登录功能，任何能访问的人都可以修改资料。对外开放前请在前面加一层登录保护，例如 Cloudflare Access。iOS 应用经 `GET /api/app-login` 取得 Cloudflare Access 的登录凭证。
 
+### 通知
+
+点击 ntfy 通知时，手机上有 iOS 应用则进入应用，没有则打开网页。应用每次启动时用 `PUT /api/app` 上报签名的到期时间：到期之前，通知带的是 `uadeck://` 链接和「打开网页」按钮；没有上报过或已经到期时，带的是设定中「跳转网址」下的页面。
+
 ### 数据
 
 全部数据保存在 `/data`：

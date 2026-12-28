@@ -91,3 +91,59 @@ test("ntfy notifications can be disabled and reject unsafe server URLs", async (
     /必须使用 HTTPS/,
   );
 });
+
+test("a tap leads into the app while there is one, and else to the site", async (t) => {
+  const cardDataRoot = await mkdtemp(path.join(os.tmpdir(), "uptcg-ntfy-app-"));
+  t.after(() => rm(cardDataRoot, { force: true, recursive: true }));
+  let time = Date.parse("2026-08-02T12:00:00.000Z");
+  const hour = 3600;
+  const start = time / 1000;
+  const sent = [];
+  const options = {
+    cardDataRoot,
+    fetchImpl: async (_, init) => { sent.push(JSON.parse(init.body)); return new Response("{}", { status: 200 }); },
+    now: () => new Date(time),
+  };
+  const manager = createNtfyManager(options);
+  await manager.initialize();
+  const one = { added: [{ count: 14, isNew: false, products: ["UA44BT"], workCode: "EVA" }], status: "success" };
+  const links = async (event, from = manager) => {
+    await from.notifyCardUpdate(event);
+    const { actions, click } = sent.at(-1);
+    return { actions, click };
+  };
+  const base = { enabled: true, serverUrl: "https://ntfy.sh", topic: "uptcg" };
+
+  assert.equal((await manager.configure(base)).siteUrl, null, "no address has been chosen");
+  assert.deepEqual(await links(one), { actions: undefined, click: undefined });
+
+  assert.equal((await manager.configure({ ...base, siteUrl: "https://ua.example.com/" })).siteUrl, "https://ua.example.com");
+  assert.deepEqual(await links(one), { actions: undefined, click: "https://ua.example.com/cards?series=EVA" });
+
+  for (const until of [undefined, "1", 0, -1, 1.5, start + 500 * 24 * hour]) {
+    assert.equal(await manager.noteApp(until), false, `${until} is refused`);
+  }
+  assert.equal(await manager.noteApp(start + hour), true);
+  assert.equal(await manager.noteApp(start - hour), true, "a second phone does not take the first one away");
+  const button = (page) => [{ action: "view", label: "打开网页", url: `https://ua.example.com${page}` }];
+  assert.deepEqual(await links(one), { actions: button("/cards?series=EVA"), click: "uadeck:///cards?series=EVA" });
+  assert.deepEqual(await links({ ...one, added: [...one.added, { count: 1, isNew: false, products: ["PR"], workCode: "HTR" }] }), {
+    actions: button("/cards"), click: "uadeck:///cards",
+  });
+  assert.deepEqual(await links({ error: "x", status: "failure" }), { actions: button("/settings"), click: "uadeck:///settings" });
+
+  assert.equal((await manager.configure(base)).siteUrl, "https://ua.example.com", "an app that does not know the address leaves it");
+  const restarted = createNtfyManager(options);
+  await restarted.initialize();
+  assert.equal((await links(one, restarted)).click, "uadeck:///cards?series=EVA", "it outlasts a restart");
+
+  assert.equal((await manager.configure({ ...base, siteUrl: "" })).siteUrl, "");
+  assert.deepEqual(await links(one), { actions: undefined, click: "uadeck:///cards?series=EVA" });
+  await manager.configure({ ...base, siteUrl: "http://192.0.2.1:3021" });
+  time += (hour + 1) * 1000;
+  assert.deepEqual(await links(one), { actions: undefined, click: "http://192.0.2.1:3021/cards?series=EVA" });
+
+  for (const siteUrl of ["javascript:alert(1)", "ua.example.com", "https://a:b@ua.example.com", "https://ua.example.com/?x=1"]) {
+    await assert.rejects(manager.configure({ ...base, siteUrl }), /跳转网址/, siteUrl);
+  }
+});

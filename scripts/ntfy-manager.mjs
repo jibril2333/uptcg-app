@@ -8,6 +8,10 @@ const SETTINGS_FILE = "ntfy-settings.json";
  *  and the name of this one; only a failure has a second picture. */
 const SITE_TAG = "flower_playing_cards";
 const MAXIMUM_LINES = 8;
+/** The iOS app opens the pages of this site under a scheme of its own. */
+const APP_SCHEME = "uadeck";
+/** No signature of the app is valid for longer. */
+const MAXIMUM_APP_DAYS = 400;
 
 const workNames = new Map(series.map((work) => [work.code, work.name]));
 
@@ -35,6 +39,17 @@ function normalizeServerUrl(value) {
   return url.href.replace(/\/+$/, "");
 }
 
+/** The address a notification leads to. Null as long as none has been chosen. */
+function normalizeSiteUrl(value) {
+  if (value === null || value === undefined) return null;
+  const candidate = cleanString(value, 500);
+  if (!candidate) return "";
+  const url = URL.parse(candidate);
+  if (!url || !["http:", "https:"].includes(url.protocol)) throw new Error("跳转网址应以 http:// 或 https:// 开头");
+  if (url.username || url.password || url.search || url.hash) throw new Error("跳转网址格式不正确");
+  return url.href.replace(/\/+$/, "");
+}
+
 function normalizeTopic(value) {
   const topic = cleanString(value, 80);
   if (topic && (!/^[\p{L}\p{N}_-]+$/u.test(topic) || topic.length > 64)) {
@@ -45,12 +60,14 @@ function normalizeTopic(value) {
 
 function normalizedSettings(value = {}) {
   return {
+    appUntil: Number.isSafeInteger(value.appUntil) && value.appUntil > 0 ? value.appUntil : 0,
     enabled: value.enabled === true,
     lastError: cleanString(value.lastError, 500) || null,
     lastSentAt: typeof value.lastSentAt === "string" && !Number.isNaN(Date.parse(value.lastSentAt))
       ? new Date(value.lastSentAt).toISOString()
       : null,
     serverUrl: normalizeServerUrl(value.serverUrl),
+    siteUrl: normalizeSiteUrl(value.siteUrl),
     token: cleanString(value.token, 1000),
     topic: normalizeTopic(value.topic),
   };
@@ -87,6 +104,7 @@ export function createNtfyManager({ cardDataRoot, fetchImpl = fetch, now = () =>
       lastError: settings.lastError,
       lastSentAt: settings.lastSentAt,
       serverUrl: settings.serverUrl,
+      siteUrl: settings.siteUrl,
       topic: settings.topic,
     };
   }
@@ -96,6 +114,8 @@ export function createNtfyManager({ cardDataRoot, fetchImpl = fetch, now = () =>
       ...settings,
       enabled: value.enabled,
       serverUrl: value.serverUrl,
+      // Earlier versions of the app do not know it.
+      siteUrl: value.siteUrl === undefined ? settings.siteUrl : value.siteUrl,
       token: value.clearToken === true
         ? ""
         : typeof value.token === "string" && value.token.trim()
@@ -109,7 +129,30 @@ export function createNtfyManager({ cardDataRoot, fetchImpl = fetch, now = () =>
     return publicSettings();
   }
 
-  async function publish({ event, isFailure = false, message }, { force = false } = {}) {
+  /** Notes until when the app on a phone can be opened: its signature expires then.
+   *  Returns whether the moment is a sensible one. */
+  async function noteApp(until) {
+    const latest = now().getTime() / 1000 + MAXIMUM_APP_DAYS * 86_400;
+    if (!Number.isSafeInteger(until) || until <= 0 || until > latest) return false;
+    if (until > settings.appUntil) {
+      settings.appUntil = until;
+      await save();
+    }
+    return true;
+  }
+
+  /** Where a tap leads: into the app as long as there is one, else to the page of the
+   *  site. ntfy opens the link as it is and has no second one to fall back on. */
+  function linksTo(page) {
+    const web = settings.siteUrl ? `${settings.siteUrl}${page}` : "";
+    if (settings.appUntil * 1000 <= now().getTime()) return web ? { click: web } : {};
+    return {
+      click: `${APP_SCHEME}://${page}`,
+      ...(web ? { actions: [{ action: "view", label: "打开网页", url: web }] } : {}),
+    };
+  }
+
+  async function publish({ event, isFailure = false, message, page }, { force = false } = {}) {
     if (!force && !settings.enabled) return { skipped: true };
     if (!settings.topic) throw new Error("请先填写并保存 ntfy Topic");
 
@@ -119,6 +162,7 @@ export function createNtfyManager({ cardDataRoot, fetchImpl = fetch, now = () =>
     try {
       const response = await fetchImpl(settings.serverUrl, {
         body: JSON.stringify({
+          ...linksTo(page),
           message,
           priority: isFailure ? 4 : 3,
           tags: isFailure ? [SITE_TAG, "warning"] : [SITE_TAG],
@@ -142,18 +186,20 @@ export function createNtfyManager({ cardDataRoot, fetchImpl = fetch, now = () =>
   }
 
   async function sendTest() {
-    await publish({ event: "测试通知", message: "通知设置有效" }, { force: true });
+    await publish({ event: "测试通知", message: "通知设置有效", page: "/settings" }, { force: true });
     return publicSettings();
   }
 
   async function notifyCardUpdate({ added, error, status }) {
     if (status === "success") {
       const count = added.reduce((total, work) => total + work.count, 0);
-      await publish({ event: `新卡 ${count} 张`, message: addedLines(added).join("\n") });
+      // Those of several works have no page of their own.
+      const page = added.length === 1 ? `/cards?series=${encodeURIComponent(added[0].workCode)}` : "/cards";
+      await publish({ event: `新卡 ${count} 张`, message: addedLines(added).join("\n"), page });
       return;
     }
-    await publish({ event: "卡表更新失败", isFailure: true, message: error || "原因不明" });
+    await publish({ event: "卡表更新失败", isFailure: true, message: error || "原因不明", page: "/settings" });
   }
 
-  return { configure, initialize, notifyCardUpdate, publicSettings, sendTest };
+  return { configure, initialize, noteApp, notifyCardUpdate, publicSettings, sendTest };
 }
